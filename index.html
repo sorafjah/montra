@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>ドカドカ モンスタートラック</title>
+<title>ドカドカ！モンスタートラック</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/biz-udpgothic@5.3.1/japanese-700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/biz-udpgothic@5.3.1/latin-700.css">
 <style>
@@ -43,9 +43,9 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
  display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;text-shadow:0 2px 0 rgba(0,0,0,.35);
  box-shadow:0 5px 0 rgba(0,0,0,.25);transition:transform .05s}
 .btn.on{transform:scale(.92);filter:brightness(1.25)}
-#bJump{--s:clamp(100px,20vmin,156px);width:var(--s);height:var(--s);right:calc(env(safe-area-inset-right) + 4vmin);bottom:calc(env(safe-area-inset-bottom) + 4vmin);background:#2f7fe0;font-size:clamp(18px,3.4vmin,26px)}
-#bBoost{--s:clamp(80px,15vmin,120px);width:var(--s);height:var(--s);right:calc(env(safe-area-inset-right) + 6vmin + clamp(100px,20vmin,156px));bottom:calc(env(safe-area-inset-bottom) + 4vmin);
- background:conic-gradient(#ff7a1a calc(var(--g,1)*360deg),#5a3a30 0);font-size:clamp(15px,2.8vmin,21px)}
+#bBoost{--s:clamp(92px,17vmin,132px);width:var(--s);height:var(--s);right:calc(env(safe-area-inset-right) + 4vmin);bottom:calc(env(safe-area-inset-bottom) + 4vmin);
+ background:conic-gradient(#ff7a1a calc(var(--g,1)*360deg),#5a3a30 0);font-size:clamp(16px,3vmin,23px)}
+#bJump{--s:clamp(92px,17vmin,132px);width:var(--s);height:var(--s);right:calc(env(safe-area-inset-right) + 7vmin + clamp(92px,17vmin,132px));bottom:calc(env(safe-area-inset-bottom) + 4vmin);background:#2f7fe0;font-size:clamp(16px,3vmin,23px)}
 #bBoost span{background:#e8501a;border-radius:50%;width:78%;height:78%;display:flex;align-items:center;justify-content:center}
 #stickhint{line-height:1.4;text-align:center}
 /* overlays */
@@ -81,11 +81,12 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
 <div id="bBoost" class="btn"><span>ブースト</span></div>
 
 <div id="title" class="overlay">
- <h1>ドカドカ<br>モンスタートラック</h1>
+ <h1>ドカドカ！<br>モンスタートラック</h1>
  <p>かいだんも さかも のりこえて、まちを はしりまわろう！</p>
  <div class="row">
   <button class="big" id="mFree" style="background:#2fae5a">じゆうに はしる<small>ミッションと スター</small></button>
-  <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>3しゅう レース</small></button>
+  <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
+  <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
  <div class="row"><button class="big toggle" id="tEasy0" style="font-size:clamp(16px,3vmin,24px);min-height:48px;padding:10px 22px">かんたん（じどうで すすむ）：オフ</button></div>
 </div>
@@ -296,8 +297,8 @@ const G_STATIC=1, G_DEBRIS=2, G_TRUCK=4;
 { const b=new CANNON.Body({mass:0,shape:new CANNON.Plane(),collisionFilterGroup:G_STATIC}); b.quaternion.setFromEuler(-Math.PI/2,0,0); world.addBody(b); }
 function staticBox(hx,hy,hz,pos,quat){ const b=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(hx,hy,hz)),collisionFilterGroup:G_STATIC}); b.position.set(pos.x,pos.y,pos.z); if(quat) b.quaternion.set(quat.x,quat.y,quat.z,quat.w); world.addBody(b); }
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(420,420), cobbleMat);
-ground.geometry.attributes.uv.array.forEach((v,i,a)=>a[i]=v*420/6);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(620,620), cobbleMat);
+ground.geometry.attributes.uv.array.forEach((v,i,a)=>a[i]=v*620/6);
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
 
 function addBox(o, mats, tile=[3,3.2]){ // platform/building
@@ -711,7 +712,7 @@ function bannerTex(text){ return canvasTex(1024,160,(g,w,h)=>{ for(let y=0;y<2;y
   g.fillStyle='#e8323a'; g.fillRect(0,32,w,h-64); g.fillStyle='#fff'; g.font='bold 76px "BIZ UDPGothic",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,h/2+4); }); }
 const RACE={on:false};
 function yawOf(v){ return Math.atan2(-v.x,-v.z); }
-const ROADW=22;
+const ROADW=28;
 const COURSE={};
 const roadTex = canvasTex(256,256,(g,w,h)=>{ g.fillStyle='#8f8a82'; g.fillRect(0,0,w,h);
   for(let y=0;y<h;y+=32) for(let x=16;x<w-16;x+=40){ const ox=(y/32)%2?20:0; const l=rand(150,180)|0; g.fillStyle=`rgb(${l},${l-6},${l-14})`; g.fillRect(x+ox-18,y+2,36,28); }
@@ -801,6 +802,9 @@ function buildEight(){
     let e=H*Math.pow((1+Math.cos(t))/2,3);
     for(const tc of [Math.PI+0.95, Math.PI-0.95+2*Math.PI, Math.PI-0.95]) e+=2.8*Math.exp(-Math.pow((t-tc)/0.13,2)); // crests
     pts.push(new V3(A*Math.sin(t), e, B*Math.sin(2*t))); }
+  buildTrack(pts,{key:'eight',name:'8の字コース',kicker:0.505,whoops:0.15});
+}
+function buildTrack(pts,opt){
   const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');
   const N=Math.round(curve.getLength()/3); const S=curve.getSpacedPoints(N); S.pop();
   COURSE.S=S; COURSE.N=N;
@@ -858,27 +862,52 @@ function buildEight(){
   for(const fr of [0.06,0.3,0.62,0.9]){ const i=Math.floor(fr*N); if(!deck[i]) addPad(S[i].x,S[i].z,F[i]); }
   for(const [fr,off] of [[0.13,-6],[0.2,6],[0.3,0],[0.55,-5],[0.68,5],[0.76,0],[0.84,-6],[0.97,4]]){ const p=at(fr,off); addCan(p.x,p.z,p.y); }
   // a downhill kicker after the bridge
-  { const i=Math.floor(0.505*N); const f=F[i]; const p=S[i]; addRamp({cx:p.x,cz:p.z,w:12,d:7,h0:p.y,h1:p.y+1.1,rot:Math.atan2(f.x,f.z),kicker:true},woodMat); }
+  if(opt.kicker){ const i=Math.floor(opt.kicker*N); const f=F[i]; const p=S[i]; addRamp({cx:p.x,cz:p.z,w:12,d:7,h0:p.y,h1:p.y+1.1,rot:Math.atan2(f.x,f.z),kicker:true},woodMat); }
   // whoops
-  for(let k=0;k<6;k++){ const i=Math.floor(0.15*N)+k*3; const f=F[i]; const p=S[i]; addHump({cx:p.x,cz:p.z,w:ROADW-2,d:3,h:0.7,base:p.y,rot:Math.atan2(f.x,f.z)}); }
+  if(opt.whoops) for(let k=0;k<6;k++){ const i=Math.floor(opt.whoops*N)+k*3; const f=F[i]; const p=S[i]; addHump({cx:p.x,cz:p.z,w:ROADW-2,d:3,h:0.7,base:p.y,rot:Math.atan2(f.x,f.z)}); }
   // smashables along the road
   const sm=(fr,off,fn)=>{ const p=at(fr,off); fn(p.x,p.z,p.y+0.5); };
   sm(0.24,-7,(x,z,y)=>fruitRow(x,z,6,y)); sm(0.27,7,(x,z,y)=>fruitRow(x,z,6,y)); sm(0.33,0,(x,z,y)=>pyramid(x,z,y));
   sm(0.6,0,(x,z,y)=>pyramid(x,z,y)); sm(0.64,-6,(x,z,y)=>barrels(x,z,y)); sm(0.71,6,(x,z,y)=>cafe(x,z,y)); sm(0.72,-6,(x,z,y)=>cafe(x,z,y));
   sm(0.8,0,(x,z,y)=>barrels(x,z,y)); sm(0.92,-7,(x,z,y)=>fruitRow(x,z,6,y)); sm(0.1,6,(x,z,y)=>pyramid(x,z,y));
   // springs: inside both loops and all around the outside
-  for(const [x,z] of [[118,0],[-118,0],[95,-30],[-95,30],[0,-80],[0,80],[-130,-132],[130,-132],[-130,132],[130,132],[-232,0],[232,0],[-60,138],[60,-138],[200,-120],[-200,120]]){
-    let ok=true; for(let j=0;j<N;j++) if(Math.hypot(x-S[j].x,z-S[j].z)<ROADW/2+14) { ok=false; break; } if(ok) addSpring(x,z); }
+  { const chosen=[]; for(let z=-132;z<=132;z+=22) for(let x=-236;x<=236;x+=22){
+      let md=1e9; for(let j=0;j<N;j+=2) md=Math.min(md,Math.hypot(x-S[j].x,z-S[j].z)); if(md<ROADW/2+17) continue;
+      if(chosen.some(c=>Math.hypot(c[0]-x,c[1]-z)<62)) continue; chosen.push([x,z]); }
+    for(const [x,z] of chosen) addSpring(x,z); }
   addBunting([[-240,22,140,240,22,140],[-240,22,-140,240,22,-140]]);
   const i0=N-6; START.p.set(S[i0].x,0,S[i0].z); START.yaw=yawOf(F[i0]);
-  RACE.on=true; RACE.laps=3; RACE.key='eight';
+  RACE.on=true; RACE.laps=2; RACE.key=opt.key; RACE.name=opt.name;
+}
+/* ===== map 3: ギザギザコース (zigzag: right, left, right, left ...) ===== */
+function filletPath(V,R){ // closed polygon -> points with rounded corners
+  const n=V.length, out=[];
+  for(let k=0;k<n;k++){ const P0=V[(k+n-1)%n], P1=V[k], P2=V[(k+1)%n];
+    const a=new V3(P0.x-P1.x,0,P0.z-P1.z), b=new V3(P2.x-P1.x,0,P2.z-P1.z); const la=a.length(), lb=b.length(); a.normalize(); b.normalize();
+    const th=Math.acos(clamp(a.dot(b),-1,1)); const t=Math.min(R/Math.tan(th/2), la*0.48, lb*0.48); const r=t*Math.tan(th/2);
+    const A1=new V3(P1.x+a.x*t,0,P1.z+a.z*t), B1=new V3(P1.x+b.x*t,0,P1.z+b.z*t);
+    const bis=a.clone().add(b).normalize(); const C=new V3(P1.x,0,P1.z).addScaledVector(bis,r/Math.sin(th/2));
+    const a0=Math.atan2(A1.z-C.z,A1.x-C.x), a1=Math.atan2(B1.z-C.z,B1.x-C.x); let da=a1-a0; da=Math.atan2(Math.sin(da),Math.cos(da));
+    const steps=Math.max(4,Math.ceil(Math.abs(da)*r/4)); for(let q=0;q<=steps;q++){ const an=a0+da*q/steps; out.push(new V3(C.x+Math.cos(an)*r,0,C.z+Math.sin(an)*r)); }
+  }
+  // fill straights so spacing stays small
+  const res=[]; for(let k=0;k<out.length;k++){ const p=out[k], q=out[(k+1)%out.length]; res.push(p); const d=p.distanceTo(q); const m=Math.floor(d/6); for(let u=1;u<m;u++) res.push(p.clone().lerp(q,u/m)); }
+  return res; }
+function buildZig(){
+  const V=[[-205,55],[-140,118],[-70,45],[0,118],[70,45],[140,118],[205,55],[205,-55],[140,-118],[70,-45],[0,-118],[-70,-45],[-140,-118],[-205,-55]].map(([x,z])=>new V3(x,0,z));
+  const P=filletPath(V,52); const n=P.length;
+  P.forEach((p,k)=>{ const f=k/n; let e=0;
+    e+=7*Math.exp(-Math.pow((f-0.50)/0.045,2));                                    // big hill
+    for(const c of [0.13,0.31,0.69,0.87]) e+=2.8*Math.exp(-Math.pow((f-c)/0.011,2)); // crests
+    p.y=e; });
+  buildTrack(P,{key:'zig',name:'ギザギザコース',kicker:0.535,whoops:0.22});
 }
 let BEST={};
 try{ BEST=JSON.parse(localStorage.getItem('montra_best')||'{}'); }catch(e){}
 function fmtT(t){ const m=Math.floor(t/60), s=t-m*60; return `${m}:${s<10?'0':''}${s.toFixed(1)}`; }
 function raceReset(){ Object.assign(RACE,{lap:1,t:0,state:'count',cd:3.6,wrongT:0,lastBeep:4,idx:COURSE.N-6,q:0,offT:0,lastOn:COURSE.N-6}); $('result').style.display='none'; }
 function raceHud(){ $('hStar').textContent = RACE.state==='done' ? 'ゴール！' : `${Math.min(RACE.lap,RACE.laps)}/${RACE.laps}`;
-  $('mission').innerHTML=`<small>8の字コース　ベスト ${BEST[RACE.key]?fmtT(BEST[RACE.key]):'--'}</small>タイム ${fmtT(RACE.t)}`; }
+  $('mission').innerHTML=`<small>${RACE.name}　ベスト ${BEST[RACE.key]?fmtT(BEST[RACE.key]):'--'}</small>タイム ${fmtT(RACE.t)}`; }
 function raceUpdate(dt){
   const N=COURSE.N;
   if(RACE.state==='count'){ RACE.cd-=dt; const n=Math.ceil(RACE.cd-0.6);
@@ -999,12 +1028,12 @@ function truckStep(h){
   _qi.copy(TR.q).invert(); _b.copy(_T).applyQuaternion(_qi); _b.set(_b.x/TR.I.x,_b.y/TR.I.y,_b.z/TR.I.z).applyQuaternion(TR.q);
   TR.w.addScaledVector(_b,h);
   if(contacts===0){
-    TR.w.addScaledVector(rt,-pitchIn*9*h);
-    TR.w.addScaledVector(Y,-spinIn*9*h);
+    TR.w.addScaledVector(rt,-pitchIn*5.5*h);
+    TR.w.addScaledVector(Y,-spinIn*5.5*h);
     if(Math.abs(pitchIn)<0.1 && Math.abs(TR.rot.p)<1) TR.w.addScaledVector(rt,-fw.y*1.6*h);
     TR.w.addScaledVector(fw,rt.y*2.2*h);
-    const wl=TR.w.length(); if(wl>7) TR.w.multiplyScalar(7/wl);
-    TR.w.multiplyScalar(1-0.25*h);
+    const wl=TR.w.length(); if(wl>4.6) TR.w.multiplyScalar(4.6/wl);
+    TR.w.multiplyScalar(1-0.6*h);
   } else {
     TR.w.multiplyScalar(1-1.6*h);
     if(up.y<0.85 && up.y>0) TR.w.addScaledVector(fw,rt.y*2.5*h); // gentle anti-roll-over
@@ -1205,10 +1234,11 @@ function snapCam(){ camState.yaw=Math.atan2(-(new V3(0,0,-1).applyQuaternion(TR.
 function start(mode='free',easy){ if(typeof mode!=='string') mode='free'; if(easy!==undefined) setEasy(!!easy);
   unlockAudio(); MODE=mode;
   if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; startMission(0); }
-  else { buildEight(); $('hStarL').textContent='ラップ'; raceReset(); $('tReset').textContent='コースに もどる'; }
+  else { if(mode==='zig') buildZig(); else buildEight(); $('hStarL').textContent='ラップ'; raceReset(); $('tReset').textContent='コースに もどる'; }
   resetTruck(); snapCam(); $('title').classList.add('hidden'); started=true; last=performance.now(); }
 $('mFree').addEventListener('click',()=>start('free'));
 $('mEight').addEventListener('click',()=>start('eight'));
+$('mZig').addEventListener('click',()=>start('zig'));
 $('bReturn').addEventListener('click',()=>respawnCP());
 $('tEasy0').addEventListener('click',()=>{ setEasy(!easyMode); });
 $('tMap').addEventListener('click',()=>location.reload());
