@@ -114,7 +114,7 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.10-i</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.10-j</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -582,11 +582,11 @@ function unlockAudio(){
   try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
   master=AC.createGain(); master.gain.value=soundOn?0.7:0; master.connect(AC.destination);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*0.6,AC.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-  const o1=AC.createOscillator(); o1.type='sawtooth'; const o2=AC.createOscillator(); o2.type='square';
+  const o1=AC.createOscillator(); o1.type='sawtooth'; o1.frequency.value=40; const o2=AC.createOscillator(); o2.type='square'; o2.frequency.value=20;
   const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=500; lp.Q.value=4;
   const g=AC.createGain(); g.gain.value=0;
-  const lfo=AC.createOscillator(); lfo.frequency.value=18; const lfoG=AC.createGain(); lfoG.gain.value=0.01; lfo.connect(lfoG); lfoG.connect(g.gain);
-  o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(master); o1.start(); o2.start(); lfo.start();
+  const trem=AC.createGain(); trem.gain.value=1; const lfo=AC.createOscillator(); lfo.frequency.value=10; const lfoG=AC.createGain(); lfoG.gain.value=0.2; lfo.connect(lfoG); lfoG.connect(trem.gain);
+  o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(trem); trem.connect(master); o1.start(); o2.start(); lfo.start();
   eng={o1,o2,lp,g,lfo};
 }
 function engineUpdate(rpm,thr){
@@ -819,10 +819,10 @@ function updateDeckFade(dt){ if(!DECKM.length||!COURSE.S) return; let under=fals
 const PADS=[], CANS=[], SPRINGS=[];
 const padTex=canvasTex(128,256,(g,w,h)=>{ g.fillStyle='#ff7a1a'; g.fillRect(0,0,w,h); g.fillStyle='#ffe14d';
   for(let k=0;k<3;k++){ const y=200-k*70; g.beginPath(); g.moveTo(16,y); g.lineTo(64,y-50); g.lineTo(112,y); g.lineTo(112,y+20); g.lineTo(64,y-30); g.lineTo(16,y+20); g.closePath(); g.fill(); } });
-padTex.wrapS=padTex.wrapT=THREE.ClampToEdgeWrapping;
+padTex.wrapS=THREE.RepeatWrapping; padTex.wrapT=THREE.ClampToEdgeWrapping; padTex.repeat.set(2,1);
 function addPad(x,z,dir){ const y=heightAt(x,z,99);
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(6,10),new THREE.MeshBasicMaterial({map:padTex,polygonOffset:true,polygonOffsetFactor:-3}));
-  m.rotation.order='YXZ'; m.rotation.y=yawOf(dir); m.rotation.x=-Math.PI/2; m.position.set(x,y+0.06,z); scene.add(m); PADS.push({p:new V3(x,y,z),m}); }
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(14,10),new THREE.MeshBasicMaterial({map:padTex,polygonOffset:true,polygonOffsetFactor:-3}));
+  m.rotation.order='YXZ'; m.rotation.y=yawOf(dir); m.rotation.x=-Math.PI/2; m.position.set(x,y+0.06,z); scene.add(m); PADS.push({p:new V3(x,y,z),m,d:new V3(dir.x,0,dir.z).normalize()}); }
 const canGeo=new THREE.CylinderGeometry(0.7,0.7,1.6,16), canMat=new THREE.MeshStandardMaterial({color:0xff4a1a,emissive:0x661000,roughness:.3,metalness:.5}), bandMat=new THREE.MeshStandardMaterial({color:0xffd21f,emissive:0x664400});
 function addCan(x,z,y0){ const y=(y0!==undefined?y0:heightAt(x,z,99))+1.6; const g=new THREE.Group(); g.position.set(x,y,z);
   g.add(new THREE.Mesh(canGeo,canMat)); const b=new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.72,0.4,16),bandMat); g.add(b);
@@ -845,7 +845,7 @@ function launchSpring(sp){ // fling the truck back onto the course
   TR.q.setFromAxisAngle(Y,yawOf(new V3(dx,0,dz))); TR.inAir=true; sp.t=0.6; SFX.spring(); if(RACE.on) RACE.springs=(RACE.springs||0)+1; shake=0.4; popup('びよーん！','コースへ もどるよ');
 }
 function updateItems(dt){
-  for(const p of PADS){ if(Math.abs(TR.p.x-p.p.x)<4 && Math.abs(TR.p.z-p.p.z)<4 && Math.abs(TR.p.y-1.75-p.p.y)<2){ if(TR.padT<0.3){ SFX.pad(); } TR.padT=1.4; } }
+  for(const p of PADS){ const ox=TR.p.x-p.p.x, oz=TR.p.z-p.p.z, lg=ox*p.d.x+oz*p.d.z, lt=ox*p.d.z-oz*p.d.x; if(Math.abs(lt)<7.5 && Math.abs(lg)<5.5 && Math.abs(TR.p.y-1.75-p.p.y)<2){ if(TR.padT<0.3){ SFX.pad(); } TR.padT=1.4; } }
   for(const c of CANS){ if(c.got){ c.t-=dt; if(c.t<=0){ c.got=false; c.g.visible=true; } continue; }
     c.g.rotation.y+=dt*3; c.g.position.y=c.base+Math.sin(simTime*3+c.base)*0.3;
     if(c.g.position.distanceTo(TR.p)<3.4){ c.got=true; c.t=15; c.g.visible=false; TR.boost=Math.min(100,TR.boost+40); SFX.can(); popup('ブースト チャージ！');
@@ -1489,6 +1489,7 @@ function loop(now){
   if(started && !paused) simulate(dt);
   else if(!started){ // title: slow orbit
     const t=now/1000*0.15; camera.position.set(Math.sin(t)*70, 26, 40+Math.cos(t)*70); camera.lookAt(0,4,0); updateTruckVisual(0); }
+  if(!(started&&!paused) && eng) eng.g.gain.setTargetAtTime(0,AC.currentTime,0.05);
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
@@ -1501,7 +1502,7 @@ let MODE=null;
 function snapCam(){ camState.yaw=Math.atan2(-(new V3(0,0,-1).applyQuaternion(TR.q)).x,-(new V3(0,0,-1).applyQuaternion(TR.q)).z);
   camState.pos.set(TR.p.x+Math.sin(camState.yaw)*12, TR.p.y+5, TR.p.z+Math.cos(camState.yaw)*12); camState.look.copy(TR.p); }
 function start(mode='free'){ if(typeof mode!=='string') mode='free'; setEasy(true);
-  unlockAudio(); MODE=mode;
+  unlockAudio(); MODE=mode; [523,659,784].forEach((f,i)=>sfxTone(f,f,0.18,0.22,'triangle',0.02+i*0.09));
   if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; startMission(0); }
   else { if(mode==='zig') buildZig(); else buildEight(); $('hStarL').textContent='ラップ'; raceReset(); $('tReset').textContent='コースに もどる'; }
   resetTruck(); snapCam(); $('title').classList.add('hidden'); started=true; last=performance.now();
