@@ -467,7 +467,7 @@ const truck = new THREE.Group(); scene.add(truck);
   const shockM=new THREE.MeshStandardMaterial({color:0xffd21f,roughness:.4,metalness:.5});
   TR.wheels.forEach((w,i)=>{ const g=new THREE.Group(); const spinG=new THREE.Group(); g.add(spinG);
     const t=new THREE.Mesh(tireGeo,tireM); t.castShadow=true; spinG.add(t);
-    const r=new THREE.Mesh(rimGeo,new THREE.MeshStandardMaterial({color:rimCols[i%2? 1:0],roughness:.35,metalness:.6})); spinG.add(r);
+    const r=new THREE.Mesh(rimGeo,new THREE.MeshStandardMaterial({color:rimCols[0],roughness:.35,metalness:.6})); spinG.add(r);
     for(let k=0;k<5;k++){ const s=new THREE.Mesh(new THREE.BoxGeometry(0.96,0.1,0.1),chrome); s.rotation.x=k*Math.PI/5*2; spinG.add(s); }
     truck.add(g); w.mesh=g; w.spinG=spinG;
     const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,1,8),shockM); sh.castShadow=true; truck.add(sh); w.shock=sh; });
@@ -617,39 +617,48 @@ const KINDS={
       for(const [x,z] of [[-.19,-.19],[.19,-.19],[-.19,.19],[.19,.19]]) mkMesh(new THREE.BoxGeometry(0.04,0.45,0.04),metalMat,x,0.225+yo,z,g); },
     pieces(){ const grp=new THREE.Group(); this.mk(grp,-0.45); return [{obj:grp,shape:new CANNON.Box(new CANNON.Vec3(.23,.4,.23)),off:new V3(0,.45,0),mass:3}]; } },
 };
+const SK=1.7; // size of smashables
+function scaleShape(sh,k){ if(sh instanceof CANNON.Box) return new CANNON.Box(new CANNON.Vec3(sh.halfExtents.x*k,sh.halfExtents.y*k,sh.halfExtents.z*k));
+  if(sh instanceof CANNON.Sphere) return new CANNON.Sphere(sh.radius*k);
+  if(sh instanceof CANNON.Cylinder) return new CANNON.Cylinder(sh.radiusTop*k,sh.radiusBottom*k,sh.height*k,8); return sh; }
+let combo=0, comboT=-9;
 function addSmash(kind,x,z,opt={}){
   const k=KINDS[kind]; const g=new THREE.Group(); const y=(opt.y!==undefined?opt.y:0)+heightAt(x,z,opt.maxY??99);
-  g.position.set(x,y,z); g.rotation.y=opt.rot??rand(-0.3,0.3); k.build(g,opt); scene.add(g);
-  SMASH.push({kind,k,g,opt,pos:new V3(x,y+0.6,z),broken:false,brokenAt:0});
+  g.position.set(x,y,z); g.rotation.y=opt.rot??rand(-0.3,0.3); k.build(g,opt); g.scale.setScalar(SK); scene.add(g);
+  SMASH.push({kind,k,g,opt,pos:new V3(x,y+0.6*SK,z),broken:false,brokenAt:0});
 }
 function breakSmash(s, dir){
   s.broken=true; s.brokenAt=simTime; s.g.visible=false; smashCount++;
   const spd=TR.v.length(); const P=s.k.pieces(s.opt);
   for(const pc of P){
     const body=new CANNON.Body({mass:pc.mass,collisionFilterGroup:G_DEBRIS,collisionFilterMask:G_STATIC|G_DEBRIS|G_TRUCK,linearDamping:0.05,angularDamping:0.1,sleepSpeedLimit:0.3});
-    if(pc.shapes) pc.shapes.forEach(([sh,o])=>body.addShape(sh,o)); else body.addShape(pc.shape);
-    const wp=pc.off.clone().applyAxisAngle(Y,s.g.rotation.y).add(s.g.position);
+    if(pc.shapes) pc.shapes.forEach(([sh,o])=>body.addShape(scaleShape(sh,SK),o.clone().scale(SK))); else body.addShape(scaleShape(pc.shape,SK));
+    body.mass=pc.mass*SK*SK; body.updateMassProperties();
+    const wp=pc.off.clone().multiplyScalar(SK).applyAxisAngle(Y,s.g.rotation.y).add(s.g.position);
     body.position.set(wp.x,wp.y,wp.z); body.quaternion.setFromEuler(0,s.g.rotation.y,0);
     const away=wp.clone().sub(TR.p); away.y=0; away.normalize();
-    const v=TR.v.clone().multiplyScalar(rand(0.7,1.25)).addScaledVector(away,rand(2,5)+spd*0.15).addScaledVector(dir,0); v.y=rand(3,6)+spd*0.3+(pc.bouncy?2:0);
-    body.velocity.set(v.x,v.y,v.z); body.angularVelocity.set(rand(-10,10),rand(-10,10),rand(-10,10));
+    const v=TR.v.clone().multiplyScalar(rand(0.8,1.5)).addScaledVector(away,rand(4,9)+spd*0.3); v.y=rand(6,12)+spd*0.45+(pc.bouncy?4:0);
+    body.velocity.set(v.x,v.y,v.z); body.angularVelocity.set(rand(-16,16),rand(-16,16),rand(-16,16));
     world.addBody(body);
-    const mesh = pc.obj ? pc.obj : new THREE.Mesh(pc.geo,pc.mat); mesh.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(mesh);
+    const mesh = pc.obj ? pc.obj : new THREE.Mesh(pc.geo,pc.mat); mesh.scale.setScalar(SK); mesh.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(mesh);
     DEBRIS.push({body,mesh,born:simTime});
   }
-  while(DEBRIS.length>170) removeDebris(0);
-  dustBurst(s.pos,6,4,1.2);
-  for(let i=0;i<8;i++) emit(s.pos,new V3(rand(-6,6),rand(4,9),rand(-6,6)),0.35,[0xffd21f,0xff8a1a,0xffffff][i%3],0.6,0,18,0.5,1);
+  while(DEBRIS.length>220) removeDebris(0);
+  dustBurst(s.pos,12,7,2.2);
+  for(let i=0;i<22;i++) emit(s.pos,new V3(rand(-10,10),rand(6,15),rand(-10,10)),0.55,[0xffd21f,0xff8a1a,0xffffff,0xff4d6d,0x3bceac][i%5],0.9,0,20,0.4,1);
+  if(simTime-comboT<1.6) combo++; else combo=1; comboT=simTime;
+  if(combo>=3) popup(`${combo} コンボ！`, combo>=8?'すごすぎ！':combo>=5?'すごい！':''); else if(spd>18 && Math.random()<0.35) popup(['ドカッ！','バキッ！','ガシャーン！'][(Math.random()*3)|0]);
   SFX.smash(Math.min(1,0.5+spd/25));
-  TR.boost=Math.min(100,TR.boost+6); TR.v.multiplyScalar(0.985); shake=Math.max(shake,0.18);
+  TR.boost=Math.min(100,TR.boost+6); TR.v.multiplyScalar(0.99); shake=Math.max(shake,0.32);
 }
 function removeDebris(i){ const d=DEBRIS[i]; world.removeBody(d.body); scene.remove(d.mesh); DEBRIS.splice(i,1); }
 
 // placement
-function cafe(x,z,my){ const o={rot:0,maxY:my??0.5}; addSmash('table',x,z,o); addSmash('chair',x-1.2,z,{...o,rot:Math.PI/2}); addSmash('chair',x+1.2,z,{...o,rot:-Math.PI/2}); }
-function pyramid(x,z,my,y0=0){ let k=0; for(const [dx,dy] of [[-1.2,0],[0,0],[1.2,0],[-0.6,1.1],[0.6,1.1],[0,2.2]]){ addSmash('crate',x+dx,z,{y:dy,rot:0,maxY:my}); } }
-function fruitRow(x,z,n,my){ for(let i=0;i<n;i++) addSmash('crate',x+i*1.25,z,{fruit:i+1,rot:0,maxY:my??0.5}); }
-function barrels(x,z,my){ for(const [dx,dz] of [[0,0],[-1,-1.2],[1,-1.2],[0,-2.4],[-1.8,-2.5],[1.8,-2.6]]) addSmash('barrel',x+dx,z+dz,{maxY:my??0.5}); }
+function cafe(x,z,my){ const o={rot:0,maxY:my??0.5}; addSmash('table',x,z,o); addSmash('chair',x-1.2*SK,z,{...o,rot:Math.PI/2}); addSmash('chair',x+1.2*SK,z,{...o,rot:-Math.PI/2}); }
+function pyramid(x,z,my,y0=0){ let k=0; for(const [dx,dy] of [[-1.2,0],[0,0],[1.2,0],[-0.6,1.1],[0.6,1.1],[0,2.2]]){ addSmash('crate',x+dx*SK,z,{y:dy*SK,rot:0,maxY:my}); } }
+function fruitRow(x,z,n,my){ for(let i=0;i<n;i++) addSmash('crate',x+i*1.25*SK,z,{fruit:i+1,rot:0,maxY:my??0.5}); }
+function tower(x,z,my,lv=4){ for(let yy=0;yy<lv;yy++) for(const [dx,dz] of [[-0.6,-0.6],[0.6,-0.6],[-0.6,0.6],[0.6,0.6]]) addSmash('crate',x+dx*SK,z+dz*SK,{y:yy*1.1*SK,rot:0,maxY:my??0.5,fruit:(yy+1)%3?0:yy+1}); }
+function barrels(x,z,my){ for(const [dx,dz] of [[0,0],[-1,-1.2],[1,-1.2],[0,-2.4],[-1.8,-2.5],[1.8,-2.6]]) addSmash('barrel',x+dx*SK,z+dz*SK,{maxY:my??0.5}); }
 function placeFreeSmash(){
 for(const [x,z] of [[-20,72],[-12,72],[-20,80],[-12,80],[12,72],[20,72],[12,80],[20,80]]) cafe(x,z);
 fruitRow(-36,108,6); fruitRow(26,48,6); fruitRow(94,-4,5);
@@ -766,6 +775,35 @@ function updateItems(dt){
     if(Math.hypot(TR.p.x-sp.p.x,TR.p.z-sp.p.z)<4.2 && TR.p.y-sp.p.y<4) launchSpring(sp); }
 }
 
+/* outside chaos: giant rolling balls / cheese wheels, and geysers */
+const BALLS=[], GEYSERS=[];
+const ballTex=canvasTex(256,128,(g,w,h)=>{ const c=['#ff4d6d','#ffd23f','#3bceac','#5e8bff','#ffffff','#ff8c42']; for(let i=0;i<6;i++){ g.fillStyle=c[i]; g.fillRect(i*w/6,0,w/6+1,h);} });
+const cheeseMat=[new THREE.MeshStandardMaterial({color:0xe8b04a,roughness:.7}),new THREE.MeshStandardMaterial({map:canvasTex(128,128,(g,w,h)=>{ g.fillStyle='#ffd86a'; g.fillRect(0,0,w,h); g.fillStyle='#e0b040'; for(let i=0;i<14;i++){ g.beginPath(); g.arc(rand(0,w),rand(0,h),rand(4,11),0,7); g.fill(); } g.strokeStyle='#c88a2a'; g.lineWidth=6; g.beginPath(); g.arc(64,64,60,0,7); g.stroke(); }),roughness:.7})];
+function addBall(x,z,cheese){ let mesh, body;
+  if(cheese){ mesh=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,1.8,28),[cheeseMat[0],cheeseMat[1],cheeseMat[1]]); mesh.geometry.rotateX(Math.PI/2);
+    body=new CANNON.Body({mass:40,collisionFilterGroup:G_DEBRIS,collisionFilterMask:G_STATIC|G_DEBRIS|G_TRUCK,angularDamping:0.05}); const cyl=new CANNON.Cylinder(3.2,3.2,1.8,14); const q=new CANNON.Quaternion(); q.setFromEuler(Math.PI/2,0,0); body.addShape(cyl,new CANNON.Vec3(),q); }
+  else { mesh=new THREE.Mesh(new THREE.SphereGeometry(3,24,16),new THREE.MeshStandardMaterial({map:ballTex,roughness:.4})); body=new CANNON.Body({mass:12,collisionFilterGroup:G_DEBRIS,collisionFilterMask:G_STATIC|G_DEBRIS|G_TRUCK,linearDamping:0.05,angularDamping:0.05}); body.addShape(new CANNON.Sphere(3)); body.material=bouncyMat; }
+  body.position.set(x,cheese?3.3:3.1,z); body.allowSleep=false; world.addBody(body); mesh.castShadow=true; scene.add(mesh);
+  BALLS.push({mesh,body,home:new V3(x,3,z),cheese}); }
+const bouncyMat=new CANNON.Material('bouncy'); world.addContactMaterial(new CANNON.ContactMaterial(bouncyMat,world.defaultMaterial,{restitution:0.85,friction:0.3}));
+function addGeyser(x,z){ const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.8,0.8,20),stoneMat); rim.position.y=0.4; rim.receiveShadow=true; g.add(rim);
+  const water=new THREE.Mesh(new THREE.CylinderGeometry(3,3,0.1,20),new THREE.MeshStandardMaterial({color:0x4fb6e0,roughness:.2})); water.position.y=0.82; g.add(water);
+  GEYSERS.push({g,p:new V3(x,0,z),t:rand(0,4),on:false}); }
+function updateChaos(dt){
+  for(const b of BALLS){ b.mesh.position.copy(b.body.position); b.mesh.quaternion.copy(b.body.quaternion);
+    // keep them off the race course and inside the town
+    if(COURSE.S){ const S=COURSE.S; let bd=1e9,bj=0; for(let j=0;j<COURSE.N;j+=4){ const d=Math.hypot(b.body.position.x-S[j].x,b.body.position.z-S[j].z); if(d<bd){bd=d;bj=j;} }
+      if(bd<ROADW/2+9){ const nx=(b.body.position.x-S[bj].x)/bd, nz=(b.body.position.z-S[bj].z)/bd; b.body.velocity.x=nx*8; b.body.velocity.z=nz*8; } }
+    if(Math.abs(b.body.position.x)>245||Math.abs(b.body.position.z)>143||b.body.position.y<-5){ b.body.position.set(b.home.x,b.home.y+3,b.home.z); b.body.velocity.set(0,0,0); }
+    const d=b.mesh.position.distanceTo(TR.p); if(d<(b.cheese?5:4.8) && TR.v.length()>4 && !b.hitT){ b.hitT=0.5; SFX.spring(); popup(b.cheese?'チーズ ころころ！':'ボヨーン！'); TR.v.y+=4;
+      const dv=new V3().subVectors(b.mesh.position,TR.p).setY(0).normalize(); b.body.velocity.set(dv.x*(TR.v.length()*1.2+6),10,dv.z*(TR.v.length()*1.2+6)); }
+    if(b.hitT){ b.hitT-=dt; if(b.hitT<=0) b.hitT=0; } }
+  for(const gz of GEYSERS){ gz.t-=dt; if(gz.t<=0){ gz.on=!gz.on; gz.t=gz.on?2.2:rand(2.5,4.5); }
+    if(gz.on){ for(let i=0;i<2;i++) emit(gz.p.clone().add(new V3(rand(-1.5,1.5),1,rand(-1.5,1.5))),new V3(rand(-1.5,1.5),rand(16,22),rand(-1.5,1.5)),rand(1.2,2),0xd8f2ff,1.2,1.5,10,0.3,0.8);
+      if(Math.hypot(TR.p.x-gz.p.x,TR.p.z-gz.p.z)<3.8 && TR.p.y<14){ TR.v.y=Math.max(TR.v.y,17); TR.w.addScaledVector(Y,rand(-3,3)).add(new V3(rand(-2,2),0,rand(-2,2))); TR.inAir=true;
+        if(!gz.hit){ gz.hit=true; popup('ふきあげ！'); SFX.spring(); } } else gz.hit=false; } }
+}
 /* breakable fences */
 const FENCES=[]; const plankGeo2=new THREE.BoxGeometry(1.6,0.2,0.5);
 function breakFence(o){ o.off=true; o.offAt=simTime; o.mesh.visible=false;
@@ -786,8 +824,8 @@ function leftOf(f){ return new V3(f.z,0,-f.x); }
 function addGate2(i,text){ const S=COURSE.S; const f=tangentAt(i); const g=new THREE.Group(); g.position.set(S[i].x,S[i].y,S[i].z); g.rotation.y=Math.atan2(-f.z,f.x); scene.add(g);
   const pm=new THREE.MeshStandardMaterial({color:0xf4ecdc,roughness:.8});
   for(const sd of [-(ROADW/2-1),ROADW/2-1]){ const p=new THREE.Mesh(new THREE.BoxGeometry(1,9,1),pm); p.position.set(0,4.5,sd); p.castShadow=true; g.add(p); }
-  const bt=bannerTex(text); const ban=new THREE.Mesh(new THREE.BoxGeometry(0.4,2.2,ROADW-1),[pm,pm,pm,pm,new THREE.MeshStandardMaterial({map:bt}),new THREE.MeshStandardMaterial({map:bt})]);
-  ban.position.set(0,8.6,0); ban.rotation.y=Math.PI/2; g.add(ban);
+  const bt=bannerTex(text); const ban=new THREE.Mesh(new THREE.BoxGeometry(0.4,2.2,ROADW-1),[new THREE.MeshStandardMaterial({map:bt}),new THREE.MeshStandardMaterial({map:bt}),pm,pm,pm,pm]);
+  ban.position.set(0,8.6,0); g.add(ban);
   const line=new THREE.Mesh(new THREE.PlaneGeometry(3,ROADW),new THREE.MeshStandardMaterial({map:checkTex,roughness:.8,polygonOffset:true,polygonOffsetFactor:-4}));
   line.rotation.x=-Math.PI/2; line.position.y=0.06; g.add(line); }
 function floorArrow2(i){ const S=COURSE.S; const f=tangentAt(i);
@@ -864,6 +902,12 @@ function buildTrack(pts,opt){
   // a downhill kicker after the bridge
   if(opt.kicker){ const i=Math.floor(opt.kicker*N); const f=F[i]; const p=S[i]; addRamp({cx:p.x,cz:p.z,w:12,d:7,h0:p.y,h1:p.y+1.1,rot:Math.atan2(f.x,f.z),kicker:true},woodMat); }
   // whoops
+  // jump ramps on the straighter parts of the course
+  { const used=[0,N-12,Math.floor((opt.whoops||0)*N),Math.floor((opt.kicker||0)*N)]; let made=0;
+    for(let i=20;i<N-20 && made<5;i+=3){ if(deck[i]||S[i].y>2.5) continue; if(used.some(u=>Math.min(Math.abs(u-i),N-Math.abs(u-i))<38)) continue;
+      const tw=Math.acos(clamp(F[(i+N-10)%N].dot(F[(i+10)%N]),-1,1)); if(tw>0.12) continue;
+      const f=F[i], p=S[i], big=made%2===1; addRamp({cx:p.x,cz:p.z,w:big?18:13,d:big?10:8,h0:p.y,h1:p.y+(big?2.6:1.8),rot:Math.atan2(f.x,f.z),kicker:true},woodMat);
+      used.push(i); made++; } }
   if(opt.whoops) for(let k=0;k<6;k++){ const i=Math.floor(opt.whoops*N)+k*3; const f=F[i]; const p=S[i]; addHump({cx:p.x,cz:p.z,w:ROADW-2,d:3,h:0.7,base:p.y,rot:Math.atan2(f.x,f.z)}); }
   // smashables along the road
   const sm=(fr,off,fn)=>{ const p=at(fr,off); fn(p.x,p.z,p.y+0.5); };
@@ -874,7 +918,21 @@ function buildTrack(pts,opt){
   { const chosen=[]; for(let z=-132;z<=132;z+=22) for(let x=-236;x<=236;x+=22){
       let md=1e9; for(let j=0;j<N;j+=2) md=Math.min(md,Math.hypot(x-S[j].x,z-S[j].z)); if(md<ROADW/2+17) continue;
       if(chosen.some(c=>Math.hypot(c[0]-x,c[1]-z)<62)) continue; chosen.push([x,z]); }
-    for(const [x,z] of chosen) addSpring(x,z); }
+    for(const [x,z] of chosen) addSpring(x,z);
+    // fill the rest of the outside with chaos
+    const free=[]; for(let z=-140;z<=140;z+=17) for(let x=-245;x<=245;x+=17){ let md=1e9; for(let j=0;j<N;j+=2) md=Math.min(md,Math.hypot(x-S[j].x,z-S[j].z));
+      if(md<ROADW/2+15) continue; if(chosen.some(c=>Math.hypot(c[0]-x,c[1]-z)<16)) continue; free.push([x+rand(-4,4),z+rand(-4,4),md]); }
+    free.sort(()=>Math.random()-0.5);
+    let k=0; for(const [x,z,md] of free){ const t=k%6; k++;
+      if(t===0) tower(x,z,0.5,rand(3,6)|0);
+      else if(t===1) addBall(x,z);
+      else if(t===2) addGeyser(x,z);
+      else if(t===3){ // ramp aimed back at the course
+        let bj=0,bd=1e9; for(let j=0;j<N;j+=2){ const d=Math.hypot(x-S[j].x,z-S[j].z); if(d<bd){bd=d;bj=j;} } const dir=new V3(S[bj].x-x,0,S[bj].z-z).normalize();
+        addRamp({cx:x,cz:z,w:10,d:12,h0:0,h1:4.5,rot:Math.atan2(dir.x,dir.z),kicker:true},woodMat); }
+      else if(t===4) addBall(x,z,true);
+      else pyramid(x,z,0.5);
+      if(k>60) break; } }
   addBunting([[-240,22,140,240,22,140],[-240,22,-140,240,22,-140]]);
   const i0=N-6; START.p.set(S[i0].x,0,S[i0].z); START.yaw=yawOf(F[i0]);
   RACE.on=true; RACE.laps=2; RACE.key=opt.key; RACE.name=opt.name;
@@ -1185,8 +1243,8 @@ function simulate(dtReal){
   // smash detection
   const spd=TR.v.length();
   if(spd>1.2){ _qi.copy(TR.q).invert();
-    for(const s of SMASH){ if(s.broken) continue; const dx=s.pos.x-TR.p.x, dz=s.pos.z-TR.p.z; if(dx*dx+dz*dz>25) continue;
-      const l=_a.copy(s.pos).sub(TR.p).applyQuaternion(_qi); const r=s.k.r;
+    for(const s of SMASH){ if(s.broken) continue; const dx=s.pos.x-TR.p.x, dz=s.pos.z-TR.p.z; if(dx*dx+dz*dz>49) continue;
+      const l=_a.copy(s.pos).sub(TR.p).applyQuaternion(_qi); const r=s.k.r*SK;
       if(Math.abs(l.x)<1.9+r*0.5 && l.y<1.5+r && l.y>-2.0-r && Math.abs(l.z)<2.6+r*0.5) breakSmash(s,_fw); } }
   // respawn smashables
   for(const s of SMASH){ if(s.broken && simTime-s.brokenAt>25 && s.pos.distanceTo(TR.p)>30){ s.broken=false; s.g.visible=true; } }
@@ -1205,7 +1263,7 @@ function simulate(dtReal){
     if(thr||TR.boosting) for(const s of TR.stacks){ const p=_a.copy(s).applyQuaternion(TR.q).add(TR.p); emit(p,new V3(rand(-.3,.3),2.5,rand(-.3,.3)),0.5,TR.boosting?0x553322:0x555555,0.7,3,-1,1,0.45); }
   }
   updateParticles(dt);
-  updateItems(dt); updateFences();
+  updateItems(dt); updateFences(); updateChaos(dt);
   if(RACE.on) raceUpdate(dt); else checkMission();
   $('hSmash').textContent=smashCount;
   $('bBoost').style.setProperty('--g',(TR.boost/100).toFixed(3));
