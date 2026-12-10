@@ -70,10 +70,10 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
 .rbest{font-size:clamp(14px,2.6vmin,20px);margin-top:4px}.rbest.nb{color:#fff;background:#e8323a;border-radius:10px;padding:2px 10px;display:inline-block;animation:blink 1s infinite}
 @keyframes blink{50%{transform:scale(1.06)}}
 .rlaps{display:flex;gap:2vmin;justify-content:center;margin:1.4vmin 0;font-size:clamp(13px,2.4vmin,18px);flex-wrap:wrap}.rlaps b{color:#2f7fe0}
-.rcards{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4vmin}
+.rcards{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2vmin}
 .card{background:#fff3d6;border-radius:14px;padding:1vmin;text-align:center}.card .ic{font-size:clamp(20px,4vmin,32px)}.card .lb{font-size:clamp(11px,2vmin,15px);color:#6a5a7a}
 .card .vl{font-size:clamp(20px,4.4vmin,34px);color:#3a2a4a}.card .vl small{font-size:.5em;margin-left:2px}
-@media (max-height:500px){ .rcards{grid-template-columns:repeat(6,1fr)} .card .lb{font-size:10px} .rtop{gap:12px} }
+@media (max-height:500px){ .rcards{grid-template-columns:repeat(8,1fr)} .card .lb{font-size:10px} .rtop{gap:12px} }
 #portrait{display:none;z-index:20;background:#3a2a4a}
 @media (orientation:portrait){#portrait{display:flex}}
 .hidden{display:none!important}
@@ -90,6 +90,7 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
 <button id="gear" class="ui" aria-label="せってい">⚙</button>
 <div id="popup"></div>
 <button id="bReturn" class="big" style="display:none;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 78px);transform:translateX(-50%);z-index:7;background:#e8501a">コースに もどる</button>
+<button id="bTurn" class="big" style="display:none;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 78px);transform:translateX(-50%);z-index:7;background:#2f7fe0">むきを なおす ↻</button>
 <div id="stickzone"></div>
 <div id="stickbase" class="idle"><div id="stickknob"></div></div>
 <div id="stickhint">うえ：すすむ　した：バック<br>よこ：まがる</div>
@@ -282,9 +283,9 @@ function heightAt(x,z,maxY,outN){
   return best;
 }
 /* push a horizontal circle out of walls */
-const _push = new V3();
+const _push = new V3(); const _wi={set:false,x:0,z:0,top:0,edge:0};
 function wallPush(cx,cz,rad,py){
-  _push.set(0,0,0); let g=null; let hit=false; const L=cellList(cx,cz);
+  _push.set(0,0,0); _wi.set=false; _wi.pen=-1; let g=null; let hit=false; const L=cellList(cx,cz);
   for(let i=0;i<L.length;i++){ const o=L[i]; if(o.off) continue; if(o.bot!==undefined && py+1.6<o.bot) continue;
     const dx=cx-o.cx, dz=cz-o.cz; const lx=dx*o.c-dz*o.s, lz=dx*o.s+dz*o.c;
     const hw=o.w/2, hd=o.d/2; const qx=clamp(lx,-hw,hw), qz=clamp(lz,-hd,hd);
@@ -297,6 +298,8 @@ function wallPush(cx,cz,rad,py){
     if(d2>1e-6){ const d=Math.sqrt(d2); nlx=ex/d; nlz=ez/d; pen=rad-d; }
     else { const ax=hw-Math.abs(lx), az=hd-Math.abs(lz); if(ax<az){nlx=Math.sign(lx)||1;nlz=0;pen=ax+rad;} else {nlx=0;nlz=Math.sign(lz)||1;pen=az+rad;} }
     _push.x += (nlx*o.c+nlz*o.s)*pen; _push.z += (-nlx*o.s+nlz*o.c)*pen; hit=true;
+    if(pen>_wi.pen){ _wi.pen=pen; _wi.top=hs; _wi.x=o.cx+qx*o.c+qz*o.s; _wi.z=o.cz-qx*o.s+qz*o.c;
+      const fx=Math.abs(ex)>1e-3, fz=Math.abs(ez)>1e-3; _wi.set=(fx!==fz); _wi.edge=fx?(hd-Math.abs(qz)):(hw-Math.abs(qx)); }
   }
   return hit;
 }
@@ -775,7 +778,14 @@ const fenceMat=new THREE.MeshStandardMaterial({map:fenceTex,roughness:.8});
 const BUCKET=new Map();
 function bake(geo,mat,x,y,z,rot,pitch=0){ const m=new THREE.Matrix4().makeRotationY(rot); if(pitch) m.multiply(new THREE.Matrix4().makeRotationX(-pitch)); m.setPosition(x,y,z);
   let g=geo.index?geo.toNonIndexed():geo; g.applyMatrix4(m); g.clearGroups(); let L=BUCKET.get(mat); if(!L){L=[];BUCKET.set(mat,L);} L.push(g); }
-function flushBuckets(){ for(const [mat,L] of BUCKET){ const g=mergeGeometries(L,false); const m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.castShadow=(mat===stoneMat||mat===railMat); scene.add(m);} BUCKET.clear(); }
+function flushBuckets(){ for(const [mat,L] of BUCKET){ const g=mergeGeometries(L,false); const m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.castShadow=(mat===stoneMat||mat===railMat||!!mat.userData.deck); scene.add(m);} BUCKET.clear(); }
+
+/* bridge decks fade out while the truck is underneath */
+const DECKM=[], DECKIDX=[]; let deckA=1;
+function updateDeckFade(dt){ if(!DECKM.length||!COURSE.S) return; let under=false;
+  if(TR.p.y<6){ const S=COURSE.S; for(let k=0;k<DECKIDX.length;k++){ const q=S[DECKIDX[k]]; if(q.y>TR.p.y+1.0 && Math.hypot(q.x-TR.p.x,q.z-TR.p.z)<ROADW/2+4){ under=true; break; } } }
+  deckA=lerp(deckA,under?0.16:1,Math.min(1,dt*9));
+  for(const m of DECKM){ const t=deckA<0.995; if(m.transparent!==t){ m.transparent=t; m.needsUpdate=true; } m.opacity=deckA; m.depthWrite=deckA>0.6; } }
 
 /* items: boost pads, boost cans, springs (shared by both maps) */
 const PADS=[], CANS=[], SPRINGS=[];
@@ -850,11 +860,29 @@ const RINGS=[]; const ringGeo=new THREE.TorusGeometry(3.3,0.35,10,32), ringMat=n
 function addRing(p,f){ const m=new THREE.Mesh(ringGeo,ringMat); m.position.copy(p); m.lookAt(p.clone().add(f)); scene.add(m);
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffe680,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.5})); glow.scale.setScalar(9); m.add(glow);
   RINGS.push({m,p:p.clone(),got:false}); }
-function ringsReset(){ for(const r of RINGS){ r.got=false; r.m.visible=true; } }
+function ringsReset(){ for(const r of RINGS){ r.got=false; r.m.visible=true; } for(const row of COINS){ row.got=0; for(const c of row.coins){ c.got=false; c.g.visible=true; } } }
 function updateRings(dt){ for(const r of RINGS){ if(r.got) continue; r.m.rotation.z+=dt*1.5;
   if(TR.p.distanceTo(r.p)<3.9){ r.got=true; r.m.visible=false; RACE.rings=(RACE.rings||0)+1; if(RACE.on&&RACE.state==='run') RACE.bonus+=1;
     TR.boost=Math.min(100,TR.boost+30); SFX.can(); sfxTone(1568,2093,0.3,0.25,'triangle',0.12); popup('リング！', RACE.on?'-1びょう ＆ ブースト':'ブースト チャージ');
     for(let i=0;i<30;i++) emit(r.p,new V3(rand(-9,9),rand(-6,9),rand(-9,9)),0.55,0xffe14d,0.9,0,6,1,1); } } }
+/* jump coins: rows of coins floating above the road. Only a hop (Jump button) reaches them */
+const COINS=[]; const coinGeo=new THREE.CylinderGeometry(1.05,1.05,0.24,20); coinGeo.rotateX(Math.PI/2);
+const coinMat=new THREE.MeshStandardMaterial({color:0xffd21f,emissive:0xff9a00,emissiveIntensity:0.9,metalness:.6,roughness:.25});
+const coinSignTex=canvasTex(256,128,(g,w,h)=>{ g.fillStyle='#ff7a1a'; g.beginPath(); g.roundRect(4,4,w-8,h-8,26); g.fill(); g.fillStyle='#fff'; g.textAlign='center';
+  g.font='bold 52px "BIZ UDPGothic",sans-serif'; g.fillText('ジャンプ！',128,66); g.font='bold 28px "BIZ UDPGothic",sans-serif'; g.fillText('コインが とれるよ',128,106); });
+let coinCombo=0, coinComboT=0;
+function addCoinRow(S,F,i,N){ const row={coins:[],got:0,cx:S[i].x,cz:S[i].z};
+  for(let k=0;k<4;k++){ const u=k*4/3, j=(i+Math.floor(u))%N, j2=(j+1)%N, fr=u-Math.floor(u); const g=new THREE.Group(); const m=new THREE.Mesh(coinGeo,coinMat); m.rotation.y=Math.atan2(F[j].x,F[j].z); g.add(m);
+    g.position.set(lerp(S[j].x,S[j2].x,fr),lerp(S[j].y,S[j2].y,fr)+4.9,lerp(S[j].z,S[j2].z,fr)); scene.add(g); row.coins.push({g,p:g.position,got:false}); }
+  const sg=new THREE.Sprite(new THREE.SpriteMaterial({map:coinSignTex})); sg.scale.set(9,4.5,1); const j0=(i+N-4)%N; sg.position.set(S[j0].x,S[j0].y+12.5,S[j0].z); scene.add(sg);
+  COINS.push(row); }
+function updateCoins(dt){ if(!COINS.length) return; coinComboT-=dt; if(coinComboT<=0) coinCombo=0;
+  for(const row of COINS){ const near=(row.cx-TR.p.x)**2+(row.cz-TR.p.z)**2<3600;
+    for(const c of row.coins){ if(c.got) continue; c.g.rotation.y+=dt*3.2; if(!near) continue;
+      if(TR.p.distanceToSquared(c.p)<7.8){ c.got=true; c.g.visible=false; row.got++; coinCombo++; coinComboT=1.3; RACE.coins=(RACE.coins||0)+1; TR.boost=Math.min(100,TR.boost+8);
+        const f=880*Math.pow(1.1225,Math.min(coinCombo,9)); sfxTone(f,f*1.5,0.16,0.22,'triangle');
+        for(let q=0;q<8;q++) emit(c.p,new V3(rand(-5,5),rand(-2,6),rand(-5,5)),0.4,0xffe14d,0.6,0,6,1,1);
+        if(row.got===row.coins.length){ if(RACE.on&&RACE.state==='run') RACE.bonus+=1; TR.boost=Math.min(100,TR.boost+25); SFX.star(); popup('コイン ぜんぶ！',RACE.on?'-1びょう ＆ ブースト':'ブースト チャージ'); } } } } }
 /* breakable fences */
 const FENCES=[]; const plankGeo2=new THREE.BoxGeometry(1.6,0.2,0.5);
 function breakFence(o){ o.off=true; o.offAt=simTime; o.mesh.visible=false;
@@ -900,14 +928,16 @@ function buildTrack(pts,opt){
   const F=S.map((_,i)=>tangentAt(i)), Lf=F.map(leftOf);
   const arcFar=(i,j)=>{ const d=Math.abs(i-j); return Math.min(d,N-d)>N/6; };
   // which samples are on the bridge over the other branch
+  const deckMat=stoneMat.clone(); deckMat.userData.deck=true; const deckRail=railMat.clone(); deckRail.userData.deck=true; DECKM.length=0; DECKM.push(deckMat,deckRail);
   const deck=S.map((p,i)=>{ if(p.y<3) return false; for(let j=0;j<N;j++){ if(!arcFar(i,j)||S[j].y>1.5) continue; if(Math.hypot(p.x-S[j].x,p.z-S[j].z)<ROADW/2+9) return true; } return false; });
+  DECKIDX.length=0; deck.forEach((d,i)=>{ if(d) DECKIDX.push(i); });
   const nearOther=(x,z,i,dist)=>{ for(let j=0;j<N;j+=1){ if(!arcFar(i,j)) continue; if(Math.hypot(x-S[j].x,z-S[j].z)<dist) return true; } return false; };
   // road surface: elevated pieces (solid, or a thin bridge deck)
   for(let i=0;i<N;i++){ const a=S[i], b=S[(i+1)%N]; if(a.y<0.05&&b.y<0.05) continue;
     const f=new V3(b.x-a.x,0,b.z-a.z); const len=f.length(); f.normalize(); const rot=Math.atan2(f.x,f.z);
     const cx=(a.x+b.x)/2, cz=(a.z+b.z)/2; const isDeck=deck[i]||deck[(i+1)%N];
     const o={type:'ramp',cx,cz,w:ROADW+1.5,d:len+0.6,h0:a.y,h1:b.y,rot};
-    if(isDeck){ o.bot=Math.min(a.y,b.y)-1.3; addSurf(o); const pitch=Math.atan2(b.y-a.y,len); bake(new THREE.BoxGeometry(ROADW+1.5,1.3,len+0.6),stoneMat,cx,(a.y+b.y)/2-0.65,cz,rot,pitch);
+    if(isDeck){ o.bot=Math.min(a.y,b.y)-1.3; addSurf(o); const pitch=Math.atan2(b.y-a.y,len); bake(new THREE.BoxGeometry(ROADW+1.5,1.3,len+0.6),deckMat,cx,(a.y+b.y)/2-0.65,cz,rot,pitch);
       staticBox((ROADW+1.5)/2,0.65,(len+0.6)/2,{x:cx,y:(a.y+b.y)/2-0.65,z:cz},new Q().setFromAxisAngle(Y,rot).multiply(new Q().setFromAxisAngle(X,-pitch))); }
     else { addSurf(o); bake(wedgeGeo(ROADW+1.5,len+0.6,a.y,b.y,3),stoneMat,cx,0,cz,rot); if(a.y>0.6) rampPhysics(Object.assign({},o)); }
   }
@@ -923,7 +953,7 @@ function buildTrack(pts,opt){
   for(let i=0;i<N;i+=2){ const p=S[i], f=F[i], l=Lf[i]; const rot=Math.atan2(f.x,f.z);
     for(const sd of [1,-1]){
       if(p.y>3.8 || deck[i]){ const off=ROADW/2+0.6; const x=p.x+l.x*sd*off, z=p.z+l.z*sd*off;
-        addSurf({type:'box',cx:x,cz:z,w:1.2,d:6.8,h:p.y+1.5,bot:p.y-1.4,rot}); bake(boxGeo(1.2,2.9,6.8,[2,2]),railMat,x,p.y+0.05,z,rot); continue; }
+        addSurf({type:'box',cx:x,cz:z,w:1.2,d:6.8,h:p.y+1.5,bot:p.y-1.4,rot}); bake(boxGeo(1.2,2.9,6.8,[2,2]),deck[i]?deckRail:railMat,x,p.y+0.05,z,rot); continue; }
       const dep=7, off=ROADW/2+dep/2; const x=p.x+l.x*sd*off, z=p.z+l.z*sd*off;
       if(nearOther(x,z,i,ROADW/2+dep/2+1.5)) continue;
       seg++;
@@ -960,6 +990,14 @@ function buildTrack(pts,opt){
       const f=F[i], p=S[i], big=made%2===1&&tw<0.2, rh=big?2.6:(tw>0.3?1.1:1.8); addRamp({cx:p.x,cz:p.z,w:big?18:13,d:big?10:8,h0:p.y,h1:p.y+rh,rot:Math.atan2(f.x,f.z),kicker:true},woodMat);
       { const j=(i+(big?6:5))%N; addRing(new V3(S[j].x,S[j].y+rh+(big?5.2:rh<1.5?3.6:4.4),S[j].z),F[j]); }
       used.push(i); made++; } }
+  // coin rows (hop to grab them), spread evenly around the lap
+  { const dist=(a,b)=>{ const d=Math.abs(a-b); return Math.min(d,N-d); }; const idxNear=(p)=>{ let b=0,bd=1e18; for(let j=0;j<N;j++){ const d=(S[j].x-p.x)**2+(S[j].z-p.z)**2; if(d<bd){bd=d;b=j;} } return b; };
+    const avoid=[0,N-12]; for(const fr of [0.06,0.3,0.62,0.9]) avoid.push(Math.floor(fr*N)); if(opt.kicker) avoid.push(Math.floor(opt.kicker*N)); if(opt.whoops) avoid.push(Math.floor(opt.whoops*N)+8);
+    for(const r of RINGS) avoid.push(idxNear(r.p));
+    const ok=(i)=>{ if(deck[i]||deck[(i+12)%N]||deck[(i+N-6)%N]||S[i].y>5.5) return false; if(avoid.some(a=>dist(a,i)<13)) return false;
+      const tw=Math.acos(clamp(F[(i+N-2)%N].dot(F[(i+10)%N]),-1,1)); return tw<0.5; };
+    const ROWS=9, rows=[]; for(let r=0;r<ROWS;r++){ const t0=Math.floor((r+0.5)*N/ROWS); for(let d=0;d<N/ROWS;d++){ const c=[(t0+d)%N,(t0-d+N)%N].find(ok); if(c!==undefined){ rows.push(c); avoid.push(c); break; } } }
+    rows.forEach(i=>addCoinRow(S,F,i,N)); }
   if(opt.whoops) for(let k=0;k<6;k++){ const i=Math.floor(opt.whoops*N)+k*3; const f=F[i]; const p=S[i]; addHump({cx:p.x,cz:p.z,w:ROADW-2,d:3,h:0.7,base:p.y,rot:Math.atan2(f.x,f.z)}); }
   // smashables along the road
   const sm=(fr,off,fn)=>{ const p=at(fr,off); fn(p.x,p.z,p.y+0.5); };
@@ -977,14 +1015,23 @@ function buildTrack(pts,opt){
     const free=[]; for(let z=-140;z<=140;z+=17) for(let x=-245;x<=245;x+=17){ let md=1e9; for(let j=0;j<N;j+=2) md=Math.min(md,Math.hypot(x-S[j].x,z-S[j].z));
       if(md<ROADW/2+15) continue; if(chosen.some(c=>Math.hypot(c[0]-x,c[1]-z)<16)) continue; free.push([x+rand(-4,4),z+rand(-4,4),md]); }
     free.sort(()=>Math.random()-0.5);
-    let k=0; for(const [x,z,md] of free){ const t=k%6; k++;
+    // big return ramps: far enough from the course, long gentle slope, boost pad and a clear run-up lane behind
+    const segD=(x,z,a,b)=>{ const vx=b.x-a.x, vz=b.z-a.z; const t=clamp(((x-a.x)*vx+(z-a.z)*vz)/(vx*vx+vz*vz),0,1); return Math.hypot(x-(a.x+vx*t),z-(a.z+vz*t)); };
+    const BR=[];
+    for(const [x,z,md] of free){ if(BR.length>=6) break; if(md<46) continue; if(BR.some(q=>Math.hypot(q.x-x,q.z-z)<75)) continue;
+      let bj=0,bd=1e9; for(let j=0;j<N;j+=2){ const d=Math.hypot(x-S[j].x,z-S[j].z); if(d<bd){bd=d;bj=j;} } const dir=new V3(S[bj].x-x,0,S[bj].z-z).normalize();
+      const a={x:x-dir.x*56,z:z-dir.z*56}, e={x:x+dir.x*15,z:z+dir.z*15}; if(Math.abs(a.x)>262||Math.abs(a.z)>152) continue;
+      if(chosen.some(c=>segD(c[0],c[1],a,e)<13)) continue;
+      let clear=true; for(let j=0;j<N;j+=2){ if(segD(S[j].x,S[j].z,a,e)<ROADW/2+9){ clear=false; break; } } if(!clear) continue;
+      BR.push({x,z,dir,a,e}); }
+    COURSE.BR=BR;
+    for(const q of BR){ addRamp({cx:q.x,cz:q.z,w:16,d:26,h0:0,h1:5,rot:Math.atan2(q.dir.x,q.dir.z),kicker:true},woodMat);
+      addPad(q.x-q.dir.x*32,q.z-q.dir.z*32,q.dir); addPad(q.x-q.dir.x*48,q.z-q.dir.z*48,q.dir); }
+    let k=0; for(const [x,z,md] of free){ if(BR.some(q=>segD(x,z,q.a,q.e)<12)) continue; const t=k%5; k++;
       if(t===0) tower(x,z,0.5,rand(3,6)|0);
       else if(t===1) addBall(x,z);
       else if(t===2) addGeyser(x,z);
-      else if(t===3){ // ramp aimed back at the course
-        let bj=0,bd=1e9; for(let j=0;j<N;j+=2){ const d=Math.hypot(x-S[j].x,z-S[j].z); if(d<bd){bd=d;bj=j;} } const dir=new V3(S[bj].x-x,0,S[bj].z-z).normalize();
-        addRamp({cx:x,cz:z,w:10,d:12,h0:0,h1:4.5,rot:Math.atan2(dir.x,dir.z),kicker:true},woodMat); }
-      else if(t===4) addBall(x,z,true);
+      else if(t===3) addBall(x,z,true);
       else pyramid(x,z,0.5);
       if(k>60) break; } }
   addBunting([[-240,22,140,240,22,140],[-240,22,-140,240,22,-140]]);
@@ -1017,7 +1064,7 @@ function buildZig(){
 let BEST={};
 try{ BEST=JSON.parse(localStorage.getItem('montra_best')||'{}'); }catch(e){}
 function fmtT(t){ const m=Math.floor(t/60), s=t-m*60; return `${m}:${s<10?'0':''}${s.toFixed(1)}`; }
-function raceReset(){ Object.assign(RACE,{lap:1,t:0,state:'count',cd:3.6,wrongT:0,lastBeep:4,idx:COURSE.N-6,q:0,offT:0,lastOn:COURSE.N-6,bonus:0,rings:0,smash:0,tricks:0,fences:0,springs:0,maxSpd:0,maxAir:0,lapStart:0,laps_t:[],celebrate:0}); ringsReset(); $('result').style.display='none'; }
+function raceReset(){ Object.assign(RACE,{lap:1,t:0,state:'count',cd:3.6,wrongT:0,lastBeep:4,idx:COURSE.N-6,q:0,offT:0,lastOn:COURSE.N-6,bonus:0,rings:0,smash:0,tricks:0,fences:0,springs:0,maxSpd:0,maxAir:0,lapStart:0,laps_t:[],celebrate:0,coins:0,backT:0}); ringsReset(); $('bTurn').style.display='none'; $('result').style.display='none'; }
 function raceHud(){ $('hStar').textContent = RACE.state==='done' ? 'ゴール！' : `${Math.min(RACE.lap,RACE.laps)}/${RACE.laps}`;
   $('mission').innerHTML=`<small>${RACE.name}　ベスト ${BEST[RACE.key]?fmtT(BEST[RACE.key]):'--'}</small>タイム ${fmtT(Math.max(0,RACE.t-RACE.bonus))}`; }
 function raceUpdate(dt){
@@ -1033,9 +1080,14 @@ function raceUpdate(dt){
     if(RACE.state==='run' && prev>N*0.85 && ni.i<N*0.15){ if(bits>=2){ RACE.lap++; RACE.q=0; RACE.laps_t.push(RACE.t-RACE.lapStart); RACE.lapStart=RACE.t; ringsReset();
         if(RACE.lap>RACE.laps) raceFinish(); else { popup(RACE.lap===RACE.laps?'ファイナル ラップ！':`ラップ ${RACE.lap}`, fmtT(RACE.t)); SFX.clear(); } } }
     if(RACE.state==='run' && TR.v.dot(tangentAt(ni.i))<-6 && TR.contacts>0) RACE.wrongT+=dt; else RACE.wrongT=Math.max(0,RACE.wrongT-dt*2);
-    if(RACE.wrongT>1.2){ RACE.wrongT=-0.8; popup('ぎゃくそう！','うしろへ もどろう'); }
+    { const hd=_fw.set(0,0,-1).applyQuaternion(TR.q); hd.y=0; hd.normalize(); const tg=tangentAt(ni.i);
+      const back = RACE.state==='run' && (hd.dot(tg)<-0.3 || TR.v.dot(tg)<-6);
+      if(back) RACE.backT=(RACE.backT||0)+dt; else RACE.backT=Math.max(0,(RACE.backT||0)-dt*3); }
+    if(RACE.wrongT>1.2){ RACE.wrongT=-0.8; popup('ぎゃくそう！','「むきを なおす」ボタンを おそう'); }
   } else { if(RACE.offT===0 && TR.contacts>0) popup('コースアウト！','バネで もどれるよ'); RACE.offT+=dt; }
   $('bReturn').style.display = RACE.offT>1.5 && TR.contacts>0 ? 'block':'none';
+  if(ni.d>lim) RACE.backT=0;
+  $('bTurn').style.display = (RACE.backT||0)>0.9 && TR.contacts>0 ? 'block':'none';
   raceHud();
 }
 function raceFinish(){ RACE.state='done'; const key=RACE.key; const final=Math.max(0,RACE.t-RACE.bonus); RACE.final=final;
@@ -1053,6 +1105,7 @@ function updateCelebrate(dt){ if(!RACE.on||RACE.state!=='done'||RACE.celebrate<=
 function medalOf(){ const len=COURSE.N*3*RACE.laps; const v=len/RACE.final; return v>23?['🥇','きんメダル']:v>18?['🥈','ぎんメダル']:['🥉','どうメダル']; }
 function titleOf(){ const R=RACE, T=[];
   if(R.rings>=RINGS.length*RACE.laps && RINGS.length) T.push('そらの リング ハンター');
+  if(COINS.length && (R.coins||0)>=COINS.length*4*RACE.laps*0.7) T.push('コイン コレクター');
   if(R.smash>=35) T.push('ぶっこわし キング'); if(R.tricks>=3) T.push('くるくる マスター'); if(R.maxAir>=2.4) T.push('とびすぎ チャンピオン');
   if(R.fences>=2) T.push('かべ ぶちぬき めいじん'); if(R.springs>=2) T.push('びよーん たつじん'); if(R.maxSpd*3.6>=135) T.push('かっとび スピードスター');
   return T.length? T[(Math.random()*T.length)|0] : 'ナイス ドライバー'; }
@@ -1065,10 +1118,13 @@ function showResult(){ const R=RACE; const [md,mt]=medalOf();
   $('resLaps').innerHTML=R.laps_t.map((t,i)=>`<span>${i+1}しゅうめ <b>${fmtT(t)}</b></span>`).join('');
   const cards=[['🚀','さいこう そくど',`${Math.round(R.maxSpd*3.6)}<small>km/h</small>`],['🦘','いちばん ながい ジャンプ',`${R.maxAir.toFixed(1)}<small>びょう</small>`],
     ['💍','くうちゅう リング',`${R.rings}<small>/${RINGS.length*R.laps}</small>`],['🌀','トリック',`${R.tricks}<small>かい</small>`],
-    ['📦','こわした かず',`${R.smash}<small>こ</small>`],['🧱','かべ ぶちぬき',`${R.fences}<small>かい</small>`]];
+    ['📦','こわした かず',`${R.smash}<small>こ</small>`],['🧱','かべ ぶちぬき',`${R.fences}<small>かい</small>`],
+    ['🪙','ジャンプ コイン',`${R.coins||0}<small>/${COINS.reduce((a,r)=>a+r.coins.length,0)*R.laps}</small>`],['⏱️','タイム ボーナス',`-${R.bonus.toFixed(1)}<small>びょう</small>`]];
   $('resCards').innerHTML=cards.map(c=>`<div class="card"><div class="ic">${c[0]}</div><div class="lb">${c[1]}</div><div class="vl">${c[2]}</div></div>`).join('');
   $('result').style.display='flex'; paused=true; }
-function respawnCP(){ const i=(RACE.lastOn+2)%COURSE.N; const S=COURSE.S; resetTruck({x:S[i].x,z:S[i].z},yawOf(tangentAt(i))); RACE.idx=i; RACE.offT=0; $('bReturn').style.display='none'; snapCam(); }
+function turnAround(){ if(!RACE.on||!COURSE.S) return; const ni=nearestIdx(TR.p,RACE.idx); const t=tangentAt(ni.i); const y=TR.p.y;
+  resetTruck({x:TR.p.x,z:TR.p.z},yawOf(t)); TR.p.y=y+0.4; TR.v.copy(t).multiplyScalar(10); RACE.backT=0; RACE.wrongT=0; $('bTurn').style.display='none'; snapCam(); popup('むきを なおしたよ！'); }
+function respawnCP(){ const i=(RACE.lastOn+2)%COURSE.N; const S=COURSE.S; resetTruck({x:S[i].x,z:S[i].z},yawOf(tangentAt(i))); RACE.idx=i; RACE.offT=0; RACE.backT=0; $('bReturn').style.display='none'; $('bTurn').style.display='none'; snapCam(); }
 
 /* ================= popup ================= */
 let popT=null;
@@ -1235,14 +1291,17 @@ function wallHit(cx,cz,n,spd){
       const q=P.clone().add(new V3(rand(-1.5,1.5),rand(0,3.5),rand(-1.5,1.5))).addScaledVector(n,0.4);
       b.position.set(q.x,q.y,q.z); b.velocity.set(n.x*rand(2,6)+rand(-2,2),rand(1,4),n.z*rand(2,6)+rand(-2,2)); b.angularVelocity.set(rand(-8,8),rand(-8,8),rand(-8,8));
       world.addBody(b); const m=new THREE.Mesh(chipGeo,chipMats[(Math.random()*chipMats.length)|0]); m.castShadow=true; scene.add(m); DEBRIS.push({body:b,mesh:m,born:simTime}); }
-    // crack mark on the wall
-    const d=new THREE.Mesh(new THREE.PlaneGeometry(1,1),crackMat); const sz=2+k*3; d.scale.set(sz,sz,1);
-    d.position.copy(P).addScaledVector(n,0.05); d.position.y+=0.4; d.lookAt(d.position.clone().add(n)); d.rotation.z=rand(0,6.28); scene.add(d); DECALS.push(d);
-    if(DECALS.length>30) scene.remove(DECALS.shift());
+    // crack mark on the wall (only on a flat wall face, never at a corner or up in the air)
+    { const W=_wi; const y=Math.min(TR.p.y+0.5,W.top-0.7);
+      if(W.set && W.edge>0.7 && W.top>TR.p.y+1.0 && TR.airT<0.25 && y>TR.p.y-0.6){
+        const sz=Math.min(2+k*3, 2*(W.top-y), 2*W.edge);
+        const d=new THREE.Mesh(new THREE.PlaneGeometry(1,1),crackMat); d.scale.set(sz,sz,1);
+        d.position.set(W.x+n.x*0.06,y,W.z+n.z*0.06); d.lookAt(d.position.clone().add(n)); d.rotation.z=rand(0,6.28); scene.add(d); DECALS.push(d);
+        if(DECALS.length>30) scene.remove(DECALS.shift()); } }
     popup(BANG[(Math.random()*BANG.length)|0]);
     TR.boost=Math.min(100,TR.boost+4);
   }
-  if(spd>15) slowT=Math.max(slowT,0.12);
+  if(spd>20) slowT=Math.max(slowT,0.08);
 }
 function onLand(up){
   const air=TR.airT, impact=-TR.maxAirVy;
@@ -1316,7 +1375,7 @@ let started=false, last=performance.now(), acc=0, frameEmit=0;
 const FIXED=1/120;
 function simulate(dtReal){
   const dt=Math.min(dtReal,1/30);
-  if(slowT>0){ slowT-=dt; timeScale=lerp(timeScale,0.3,0.5); } else timeScale=lerp(timeScale,1,Math.min(1,dt*6));
+  if(slowT>0){ slowT-=dt; timeScale=lerp(timeScale,0.4,0.5); } else timeScale=lerp(timeScale,1,Math.min(1,dt*6));
   const sdt=dt*timeScale;
   acc+=sdt; let n=0;
   while(acc>=FIXED && n<8){ truckStep(FIXED); acc-=FIXED; n++; simTime+=FIXED; }
@@ -1347,7 +1406,7 @@ function simulate(dtReal){
     if(thr||TR.boosting) for(const s of TR.stacks){ const p=_a.copy(s).applyQuaternion(TR.q).add(TR.p); emit(p,new V3(rand(-.3,.3),2.5,rand(-.3,.3)),0.5,TR.boosting?0x553322:0x555555,0.7,3,-1,1,0.45); }
   }
   updateParticles(dt);
-  updateItems(dt); updateFences(); updateChaos(dt); updateFly(dt); updateRings(dt); updateCelebrate(dt);
+  updateItems(dt); updateFences(); updateChaos(dt); updateFly(dt); updateRings(dt); updateCoins(dt); updateDeckFade(dt); updateCelebrate(dt);
   if(RACE.on) raceUpdate(dt); else checkMission();
   $('hSmash').textContent=smashCount;
   $('bBoost').style.setProperty('--g',(TR.boost/100).toFixed(3));
@@ -1357,8 +1416,13 @@ function simulate(dtReal){
   updateTruckVisual(dt);
   updateCamera(dt);
 }
+let qLevel=0, slowAcc=0;
+function adaptQuality(dt){ if(!started||paused||dt>0.5||qLevel>=3) return;
+  if(dt>1/36) slowAcc+=dt; else slowAcc=Math.max(0,slowAcc-dt*0.5);
+  if(slowAcc>1.6){ slowAcc=0; qLevel++; const base=Math.min(devicePixelRatio||1, SMALL?1.75:2);
+    renderer.setPixelRatio([base,Math.min(base,1.5),1.2,1][qLevel]); resize(); if(qLevel>=3){ sun.castShadow=false; } } }
 function loop(now){
-  const dt=(now-last)/1000; last=now;
+  const dt=(now-last)/1000; last=now; adaptQuality(dt);
   if(started && !paused) simulate(dt);
   else if(!started){ // title: slow orbit
     const t=now/1000*0.15; camera.position.set(Math.sin(t)*70, 26, 40+Math.cos(t)*70); camera.lookAt(0,4,0); updateTruckVisual(0); }
@@ -1382,6 +1446,7 @@ $('mFree').addEventListener('click',()=>start('free'));
 $('mEight').addEventListener('click',()=>start('eight'));
 $('mZig').addEventListener('click',()=>start('zig'));
 $('bReturn').addEventListener('click',()=>respawnCP());
+$('bTurn').addEventListener('click',()=>turnAround());
 $('tMap').addEventListener('click',()=>location.reload());
 $('resMap').addEventListener('click',()=>location.reload());
 $('resAgain').addEventListener('click',()=>{ resetTruck(); snapCam(); raceReset(); paused=false; last=performance.now(); });
@@ -1397,7 +1462,7 @@ stickRest();
 /* ================= test hooks ================= */
 window.__G = { TR, input, SMASH, STARS, MISSIONS, heightAt, resetTruck,
   get smashCount(){return smashCount;}, get starsGot(){return starsGot;}, get missionIdx(){return missionIdx;}, get bestAir(){return bestAir;}, get simTime(){return simTime;},
-  start, simulate, RACE, RINGS, FLY, showResult, COURSE, SPRINGS, FENCES, CANS, PADS, get MODE(){return MODE;}, setPaused(v){paused=v;}, render(){renderer.render(scene,camera);}, stop(){ started=false; }, scene, camera };
+  start, simulate, RACE, RINGS, COINS, get deckA(){return deckA;}, FLY, showResult, COURSE, SPRINGS, FENCES, CANS, PADS, get MODE(){return MODE;}, setPaused(v){paused=v;}, render(){renderer.render(scene,camera);}, stop(){ started=false; }, scene, camera, renderer };
 </script>
 </body>
 </html>
