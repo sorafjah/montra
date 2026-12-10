@@ -110,6 +110,7 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.10-h</div>
 </div>
 <div id="settings" class="overlay">
  <p style="font-size:clamp(22px,5vmin,40px)">せってい</p>
@@ -1191,7 +1192,7 @@ function truckStep(h){
   TR.padT=Math.max(0,TR.padT-h);
   const boosting = ((input.boost||keys.ShiftLeft||keys.ShiftRight) && TR.boost>0) || TR.padT>0;
   TR.boosting=boosting;
-  const maxSteer = lerp(0.46,0.15,clamp(Math.abs(fwdSpeed)/26,0,1));
+  const maxSteer = lerp(0.42,0.17,clamp(Math.abs(fwdSpeed)/26,0,1));
   TR.steer += clamp(steerIn*maxSteer - TR.steer, -3.5*h, 3.5*h);
   _F.set(0,-TR.m*GRAV*(TR.contacts===0?0.78:1),0); _T.set(0,0,0);
   let onKicker=false, retHere=null;
@@ -1216,7 +1217,7 @@ function truckStep(h){
     // tire forces at contact
     const C=w.cp.set(A.x,hG,A.z);
     const r=_d.subVectors(C,TR.p); const vc=_e.copy(TR.w).cross(r).add(TR.v);
-    let ang = w.front? -TR.steer : TR.steer*0.35;
+    let ang = w.front? -TR.steer : 0;
     const wf=_f.copy(fw).applyAxisAngle(up,ang); wf.addScaledVector(_gn,-wf.dot(_gn)).normalize();
     const wl=_c.crossVectors(wf,_gn).normalize(); // points to the right? (fw x up = right)
     const vLong=vc.dot(wf), vLat=vc.dot(wl);
@@ -1375,7 +1376,7 @@ function updateTruckVisual(dt){
     const len = w.contact? w.len : lerp(SUSP, w.len, 0.0);
     if(!w.contact) w.len=Math.min(SUSP,w.len+dt*4);
     w.mesh.position.set(w.off.x, w.off.y-(w.contact?w.len:w.len), w.off.z);
-    w.mesh.rotation.y = w.front? -TR.steer : TR.steer*0.35;
+    w.mesh.rotation.y = w.front? -TR.steer : 0;
     w.spinG.rotation.x = w.spin;
     // shock from chassis to hub
     const top=_a.set(w.off.x*0.6, w.off.y+0.6, w.off.z), bot=_b.copy(w.mesh.position);
