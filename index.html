@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-f</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-g</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -319,6 +319,7 @@ function addSurf(o){ o.rot=o.rot||0; o.c=Math.cos(o.rot); o.s=Math.sin(o.rot); S
 function cellList(x,z){ return GRID.get(gkey(Math.floor(x/CELL),Math.floor(z/CELL)))||EMPTY; }
 function surfHeight(o,lx,lz){
   if(o.type==='box') return o.h;
+  if(o.type==='mesa'){ const ix=Math.max(Math.abs(lx)-(o.w/2-o.sw),0), iz=Math.max(Math.abs(lz)-(o.d/2-o.sw),0); const t=1-Math.min(1,Math.hypot(ix,iz)/o.sw); return (o.base||0)+o.h*t*t*(3-2*t); }
   if(o.type==='ramp') return o.h0+(o.h1-o.h0)*(lz/o.d+.5);
   if(o.type==='hump'){ const u=2*lz/o.d; return (o.base||0)+o.h*Math.sqrt(Math.max(0,1-u*u)); }
   if(o.type==='stairs'){ const t=clamp((lz/o.d+.5)*o.n,0,o.n); const i=Math.min(Math.floor(t),o.n-1); const f=t-i; const r=(o.h1-o.h0)/o.n;
@@ -335,11 +336,13 @@ function surfSlope(o,lx,lz){ // dh/dlz
 const _n = new V3();
 let lastSurf = null;
 function heightAt(x,z,maxY,outN){
-  let best=0, bo=null, blz=0; const L=cellList(x,z);
+  let best=0, bo=null, blz=0, blx=0; const L=cellList(x,z);
   for(let i=0;i<L.length;i++){ const o=L[i]; if(o.off) continue;
     const dx=x-o.cx, dz=z-o.cz; const lx=dx*o.c-dz*o.s; if(lx>o.w/2||lx<-o.w/2) continue; const lz=dx*o.s+dz*o.c; if(lz>o.d/2||lz<-o.d/2) continue;
-    const h=surfHeight(o,lx,lz); if(h>maxY) continue; if(h>best){best=h;bo=o;blz=lz;} }
+    const h=surfHeight(o,lx,lz); if(h>maxY) continue; if(h>best){best=h;bo=o;blz=lz;blx=lx;} }
   lastSurf=bo;
+  if(outN && bo && bo.type==='mesa'){ const e=0.25; const gx=(surfHeight(bo,blx+e,blz)-surfHeight(bo,blx-e,blz))/(2*e), gz=(surfHeight(bo,blx,blz+e)-surfHeight(bo,blx,blz-e))/(2*e);
+    outN.set(-(gx*bo.c+gz*bo.s),1,-(-gx*bo.s+gz*bo.c)).normalize(); return best; }
   if(outN){ if(bo){ const s=surfSlope(bo,0,blz); outN.set(-s*bo.s,1,-s*bo.c).normalize(); } else outN.set(0,1,0); }
   return best;
 }
@@ -415,6 +418,11 @@ function rampPhysics(o){
   // fill under (for debris)
   const lo=Math.min(o.h0,o.h1); if(lo>0.3) staticBox(o.w/2,lo/2,o.d/2,{x:o.cx,y:lo/2,z:o.cz},new Q().setFromAxisAngle(Y,o.rot));
 }
+function addMesa(o){ const S=addSurf(Object.assign({type:'mesa'},o));
+  const g=new THREE.PlaneGeometry(o.w,o.d,Math.ceil(o.w/1.5),Math.ceil(o.d/1.5)); g.rotateX(-Math.PI/2);
+  const P=g.attributes.position, U=g.attributes.uv; for(let i=0;i<P.count;i++){ P.setY(i,surfHeight(S,P.getX(i),P.getZ(i))); U.setXY(i,P.getX(i)/6,P.getZ(i)/6); }
+  g.computeVertexNormals(); const m=new THREE.Mesh(g,o.mat||cobbleMat); m.position.set(o.cx,0,o.cz); m.rotation.y=o.rot||0; m.receiveShadow=true; scene.add(m);
+  staticBox(o.w/2-o.sw,o.h/2,o.d/2-o.sw,{x:o.cx,y:o.h/2,z:o.cz},new Q().setFromAxisAngle(Y,o.rot||0)); return m; }
 function addRamp(o, mat, tile=2){
   addSurf(Object.assign({type:'ramp'},o));
   const m=new THREE.Mesh(wedgeGeo(o.w,o.d,o.h0,o.h1,tile), mat); m.position.set(o.cx,0,o.cz); m.rotation.y=o.rot||0; m.castShadow=true; m.receiveShadow=true; scene.add(m);
@@ -475,7 +483,7 @@ addHump({cx:0,cz:-72.6,w:22,d:4.2,h:0.7,base:TOPH});
 for(const x of [-100,100]){ addRamp({cx:x,cz:-40,w:16,d:60,h0:0,h1:TOPH,rot:Math.PI}, cobbleMat, 6); addHump({cx:x,cz:-72.6,w:16,d:4.2,h:0.8,base:TOPH}); }
 // terrace drop kickers (launch south off the terrace)
 addRamp({cx:-50,cz:-76,w:10,d:10,h0:TOPH,h1:TOPH+2.2,rot:0,kicker:true}, woodMat);
-addRamp({cx:129,cz:-76,w:10,d:10,h0:TOPH,h1:TOPH+2.2,rot:0,kicker:true}, woodMat);
+addRamp({cx:66,cz:-77,w:10,d:10,h0:TOPH,h1:TOPH+2.2,rot:0,kicker:true}, woodMat);
 // big jump off the west end of the terrace (launch south)
 addRamp({cx:-124,cz:-94,w:16,d:10,h0:TOPH,h1:TOPH+2,rot:0,kicker:true}, woodMat);
 // big gap jump in town (launch north)
@@ -483,25 +491,17 @@ addRamp({cx:-124,cz:-94,w:16,d:10,h0:TOPH,h1:TOPH+2,rot:0,kicker:true}, woodMat)
 addRamp({cx:0,cz:28,w:16,d:10,h0:0,h1:3.4,rot:Math.PI,kicker:true}, woodMat);
 addRamp({cx:-60,cz:50,w:16,d:10,h0:0,h1:1.8,rot:Math.PI,kicker:true}, woodMat);
 // twin platforms: jump across to the other side (east)
-addRamp({cx:12,cz:95,w:12,d:16,h0:0,h1:4,rot:Math.PI/2}, woodMat, 2);
-addBox({cx:32,cz:95,w:24,d:26,h:4}, terraceMats,[4,2]);
-addRamp({cx:41,cz:95,w:12,d:6,h0:4,h1:5.6,rot:Math.PI/2,kicker:true}, woodMat);
-addBox({cx:76,cz:95,w:32,d:26,h:4}, terraceMats,[4,2]);
-addRamp({cx:104,cz:95,w:12,d:24,h0:4,h1:0,rot:Math.PI/2}, woodMat, 2);
+addMesa({cx:60,cz:95,w:72,d:44,h:4,sw:14});  // smooth hill, drive up from any side
 // small kickers
 // two-way table-top jumps on the open lanes (jump from either end, no sharp turn needed)
-addTable(-115,134,Math.PI/2);            // south-west street (east-west)
-addTable(-139,-8,0); addTable(52,43,0);  // west street & east lane (north-south)
+addTable(-83,128,Math.PI/2);            // south-west street (east-west)
+addTable(-111,33,0); addTable(52,43,0);  // west street & east lane (north-south)
 addTable(26,-110,Math.PI/2,{base:TOPH}); // on the terrace (east-west)
 // humps
-for(let i=0;i<6;i++) addHump({cx:-125,cz:62-i*7,w:10,d:3,h:0.7});
-// fountain on terrace
-{ const fz=-110, b=TOPH; addSurf({type:'box',cx:0,cz:fz,w:6,d:6,h:b+0.9});
-  const basin=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.4,0.9,28), stoneMat); basin.position.set(0,b+0.45,fz); basin.castShadow=basin.receiveShadow=true; scene.add(basin);
-  const water=new THREE.Mesh(new THREE.CylinderGeometry(2.9,2.9,0.1,28), new THREE.MeshStandardMaterial({color:0x4fb6e0,roughness:.2,metalness:.1})); water.position.set(0,b+0.85,fz); scene.add(water);
-  const col=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.6,2.6,12), stoneMat); col.position.set(0,b+1.9,fz); col.castShadow=true; scene.add(col);
-  const bowl=new THREE.Mesh(new THREE.CylinderGeometry(1.3,0.5,0.4,20), stoneMat); bowl.position.set(0,b+3.1,fz); scene.add(bowl);
-  staticBox(3,(b+0.9)/2,3,{x:0,y:(b+0.9)/2,z:fz}); }
+for(let i=0;i<6;i++) addHump({cx:-125,cz:92-i*7,w:10,d:3,h:0.7});
+// geysers (blow you up into the air), big balls and cheese wheels
+addGeyser(0,-110,TOPH); addGeyser(95,-120,TOPH); addGeyser(-90,-5); addGeyser(95,15); addGeyser(-35,95); addGeyser(120,120);
+addBall(-30,-25); addBall(105,-10); addBall(-130,120); addBall(30,140,true); addBall(-75,-20,true);
 buildingRow(-160,160,150,162,true,0);       // south
 buildingRow(-160,160,-162,-150,true,TOPH);  // north (behind terrace)
 buildingRow(150,162,-150,150,false,TOPH);   // east
@@ -509,8 +509,8 @@ buildingRow(-162,-150,-150,150,false,TOPH); // west
 for(const b of []){
   const mat=facadeMats[(Math.random()*facadeMats.length)|0]; b.h=rand(11,16); addBox(b,[mat,mat,roofMat,roofMat,mat,mat]).castShadow=false; }
 for(const [x,z] of [[-30,40],[30,-20],[-100,-40],[100,-40],[-125,-10],[72,100],[0,-120],[-80,-110]]) addCan(x,z);
-addPad(-21,100,new V3(1,0,0)); addPad(-60,76,new V3(0,0,-1)); addPad(-49,-103,new V3(0,0,1));
-placeFreeSmash(); buildStars([[0,7.8,8],[-60,7.6,13],[52,4.6,27]]);
+addPad(-21,100,new V3(1,0,0)); addPad(-60,76,new V3(0,0,-1)); addPad(-50,-97,new V3(0,0,1));
+placeFreeSmash(); buildStars([[0,6.5,8],[-60,6.5,13],[52,6.5,22]]);
 START.p.set(0,0,56); START.yaw=0;
 }
 
@@ -938,13 +938,13 @@ function addBall(x,z,cheese){ let mesh, body;
   if(cheese){ mesh=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,1.8,28),[cheeseMat[0],cheeseMat[1],cheeseMat[1]]); mesh.geometry.rotateX(Math.PI/2);
     body=new CANNON.Body({mass:40,collisionFilterGroup:G_DEBRIS,collisionFilterMask:G_STATIC|G_DEBRIS|G_TRUCK,angularDamping:0.05}); const cyl=new CANNON.Cylinder(3.2,3.2,1.8,14); const q=new CANNON.Quaternion(); q.setFromEuler(Math.PI/2,0,0); body.addShape(cyl,new CANNON.Vec3(),q); }
   else { mesh=new THREE.Mesh(new THREE.SphereGeometry(3,24,16),new THREE.MeshStandardMaterial({map:ballTex,roughness:.4})); body=new CANNON.Body({mass:12,collisionFilterGroup:G_DEBRIS,collisionFilterMask:G_STATIC|G_DEBRIS|G_TRUCK,linearDamping:0.05,angularDamping:0.05}); body.addShape(new CANNON.Sphere(3)); body.material=bouncyMat; }
-  body.position.set(x,cheese?3.3:3.1,z); body.allowSleep=false; world.addBody(body); mesh.castShadow=true; scene.add(mesh);
+  const by=heightAt(x,z,99); body.position.set(x,by+(cheese?3.3:3.1),z); body.allowSleep=false; world.addBody(body); mesh.castShadow=true; scene.add(mesh);
   BALLS.push({mesh,body,home:new V3(x,3,z),cheese}); }
 const bouncyMat=new CANNON.Material('bouncy'); world.addContactMaterial(new CANNON.ContactMaterial(bouncyMat,world.defaultMaterial,{restitution:0.85,friction:0.3}));
-function addGeyser(x,z){ const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+function addGeyser(x,z,base=0){ const g=new THREE.Group(); g.position.set(x,base,z); scene.add(g);
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.8,0.8,20),stoneMat); rim.position.y=0.4; rim.receiveShadow=true; g.add(rim);
   const water=new THREE.Mesh(new THREE.CylinderGeometry(3,3,0.1,20),new THREE.MeshStandardMaterial({color:0x4fb6e0,roughness:.2})); water.position.y=0.82; g.add(water);
-  GEYSERS.push({g,p:new V3(x,0,z),t:rand(0,4),on:false}); }
+  GEYSERS.push({g,p:new V3(x,base,z),t:rand(0,4),on:false}); }
 function updateChaos(dt){
   for(const b of BALLS){ b.mesh.position.copy(b.body.position); b.mesh.quaternion.copy(b.body.quaternion);
     // keep them off the race course and inside the town
@@ -956,7 +956,7 @@ function updateChaos(dt){
     if(b.hitT){ b.hitT-=dt; if(b.hitT<=0) b.hitT=0; } }
   for(const gz of GEYSERS){ gz.t-=dt; if(gz.t<=0){ gz.on=!gz.on; gz.t=gz.on?2.2:rand(2.5,4.5); }
     if(gz.on){ for(let i=0;i<2;i++) emit(gz.p.clone().add(new V3(rand(-1.5,1.5),1,rand(-1.5,1.5))),new V3(rand(-1.5,1.5),rand(16,22),rand(-1.5,1.5)),rand(1.2,2),0xd8f2ff,1.2,1.5,10,0.3,0.8);
-      if(Math.hypot(TR.p.x-gz.p.x,TR.p.z-gz.p.z)<3.8 && TR.p.y<14){ TR.v.y=Math.max(TR.v.y,17); TR.w.addScaledVector(Y,rand(-3,3)).add(new V3(rand(-2,2),0,rand(-2,2))); TR.inAir=true;
+      if(Math.hypot(TR.p.x-gz.p.x,TR.p.z-gz.p.z)<3.8 && TR.p.y<gz.p.y+14){ TR.v.y=Math.max(TR.v.y,17); TR.w.addScaledVector(Y,rand(-3,3)).add(new V3(rand(-2,2),0,rand(-2,2))); TR.inAir=true;
         if(!gz.hit){ gz.hit=true; popup('ふきあげ！'); SFX.spring(); } } else gz.hit=false; } }
 }
 /* air rings above the jump ramps (race bonus) */
