@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-b</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-c</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -420,6 +420,11 @@ function addRamp(o, mat, tile=2){
   const m=new THREE.Mesh(wedgeGeo(o.w,o.d,o.h0,o.h1,tile), mat); m.position.set(o.cx,0,o.cz); m.rotation.y=o.rot||0; m.castShadow=true; m.receiveShadow=true; scene.add(m);
   rampPhysics(o); return m;
 }
+function addTable(cx,cz,rot,opt={}){ const b=opt.base||0, h=opt.h||2.6, top=opt.top||9, rd=opt.rd||9, w=opt.w||12;
+  const fx=Math.sin(rot), fz=Math.cos(rot), off=top/2+rd/2;
+  addRamp({cx:cx-fx*off,cz:cz-fz*off,w,d:rd,h0:b,h1:b+h,rot,kicker:true},woodMat);
+  addRamp({cx:cx+fx*off,cz:cz+fz*off,w,d:rd,h0:b,h1:b+h,rot:rot+Math.PI,kicker:true},woodMat);
+  addBox({cx,cz,w,d:top,h:b+h,rot,base:b},[woodMat,woodMat,woodMat,woodMat,woodMat,woodMat],[2,2]); }
 function addStairs(o){
   const s=addSurf(Object.assign({type:'stairs'},o));
   const grp=new THREE.Group(); grp.position.set(o.cx,0,o.cz); grp.rotation.y=o.rot||0; scene.add(grp);
@@ -451,8 +456,8 @@ function buildingRow(x0,x1,z0,z1,alongX,baseH){
     addBox(o,[mat,mat,roofMat,roofMat,mat,mat]).castShadow=false; t+=len; }
 }
 // bunting (visual)
-function addBunting(strands){ const flagGeo=new THREE.BufferGeometry(); flagGeo.setAttribute('position',new THREE.Float32BufferAttribute([-0.45,0,0, 0.45,0,0, 0,-0.9,0],3)); flagGeo.computeVertexNormals();
-  const per=110; const n=strands.length*per; const im=new THREE.InstancedMesh(flagGeo,new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.8}),n);
+function addBunting(strands){ const flagGeo=new THREE.BufferGeometry(); flagGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1.1,0,0, 1.1,0,0, 0,-2.2,0],3)); flagGeo.computeVertexNormals();
+  const per=70; const n=strands.length*per; const im=new THREE.InstancedMesh(flagGeo,new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.8}),n);
   const cols=[0xff4d6d,0xffd23f,0x3bceac,0x5e8bff,0xffffff,0xff8c42]; const mtx=new THREE.Matrix4(); let k=0;
   for(const s of strands){ const pts=[]; for(let i=0;i<=per;i++){ const t=i/per; const p=new V3(lerp(s[0],s[3],t), lerp(s[1],s[4],t)-Math.sin(t*Math.PI)*4, lerp(s[2],s[5],t)); pts.push(p);
       if(i<per){ mtx.makeTranslation(p.x,p.y,p.z); im.setMatrixAt(k,mtx); im.setColorAt(k,new THREE.Color(cols[k%cols.length])); k++; } }
@@ -481,9 +486,10 @@ addRamp({cx:41,cz:95,w:12,d:6,h0:4,h1:5.6,rot:Math.PI/2,kicker:true}, woodMat);
 addBox({cx:76,cz:95,w:32,d:26,h:4}, terraceMats,[4,2]);
 addRamp({cx:104,cz:95,w:12,d:24,h0:4,h1:0,rot:Math.PI/2}, woodMat, 2);
 // small kickers
-addRamp({cx:-20,cz:100,w:8,d:7,h0:0,h1:2.4,rot:Math.PI,kicker:true}, woodMat);
-addRamp({cx:122,cz:20,w:8,d:8,h0:0,h1:2.6,rot:Math.PI,kicker:true}, woodMat);
-addRamp({cx:-122,cz:-20,w:8,d:8,h0:0,h1:2.6,rot:0,kicker:true}, woodMat);
+// two-way table-top jumps on the open lanes (jump from either end, no sharp turn needed)
+addTable(65,133,Math.PI/2); addTable(-65,133,Math.PI/2);  // the street by the start (east-west)
+addTable(137,5,0); addTable(-139,-8,0);                     // east & west side streets (north-south)
+addTable(-62,-97,Math.PI/2,{base:TOPH}); addTable(62,-97,Math.PI/2,{base:TOPH}); // on the terrace (east-west)
 // humps
 for(let i=0;i<6;i++) addHump({cx:-125,cz:62-i*7,w:10,d:3,h:0.7});
 // fountain on terrace
@@ -715,7 +721,7 @@ function addSmash(kind,x,z,opt={}){
 const HALF={crate:[.55,.6,.55],barrel:[.45,.53,.45],pot:[.4,.6,.4],table:[.7,1.2,.7],chair:[.25,.5,.25]};
 const MASS={crate:20,barrel:25,pot:8,table:15,chair:6};
 const FLY=[];
-function breakSmash(s, dir){
+function breakSmash(s, dir, soft){
   s.broken=true; s.brokenAt=simTime; s.g.visible=false; smashCount++; RACE.smash=(RACE.smash||0)+1;
   const spd=TR.v.length(); const hf=HALF[s.kind].map(v=>v*SK);
   const m=s.g.clone(); m.visible=true; scene.add(m);
@@ -723,18 +729,23 @@ function breakSmash(s, dir){
   body.addShape(new CANNON.Box(new CANNON.Vec3(hf[0],hf[1],hf[2])));
   body.position.set(s.g.position.x,s.g.position.y+hf[1]+0.05,s.g.position.z); body.quaternion.setFromEuler(0,s.g.rotation.y,0);
   const away=new V3(s.g.position.x-TR.p.x,0,s.g.position.z-TR.p.z).normalize();
-  const v=TR.v.clone().multiplyScalar(rand(1.25,1.6)).addScaledVector(away,rand(5,9)); v.y=rand(7,11)+spd*0.35;
+  const v=soft? new V3(rand(-3,3),rand(1,4),rand(-3,3)).addScaledVector(away,rand(2,4)) : TR.v.clone().multiplyScalar(rand(1.25,1.6)).addScaledVector(away,rand(5,9)); if(!soft) v.y=rand(7,11)+spd*0.35;
   body.velocity.set(v.x,v.y,v.z); body.angularVelocity.set(rand(-9,9),rand(-6,6),rand(-9,9)); world.addBody(body);
   const f={s,m,body,t:0,yoff:hf[1],hit:false}; body.addEventListener('collide',e=>{ if(f.t>0.3) f.hit=true; }); FLY.push(f);
-  dustBurst(s.pos,10,6,2);
+  // anything stacked on top loses its support -> tumbles a moment later
+  { const hy=HALF[s.kind][1]*2*SK; for(const o of SMASH){ if(o.broken||o.falling) continue; const dy=o.g.position.y-s.g.position.y;
+      if(dy>0.3*SK && dy<hy+0.6*SK && Math.abs(o.g.position.x-s.g.position.x)<1.15*SK && Math.abs(o.g.position.z-s.g.position.z)<1.15*SK){ o.falling=simTime+0.1+rand(0,0.08); TOPPLE.push(o); } } }
+  dustBurst(s.pos,soft?4:10,6,2);
+  if(soft){ SFX.smash(0.35); TR.boost=Math.min(100,TR.boost+1); return; }
   for(let i=0;i<18;i++) emit(s.pos,new V3(rand(-10,10),rand(6,15),rand(-10,10)),0.55,[0xffd21f,0xff8a1a,0xffffff,0xff4d6d,0x3bceac][i%5],0.9,0,20,0.4,1);
   if(simTime-comboT<1.6) combo++; else combo=1; comboT=simTime;
   if(combo>=3) popup(`${combo} コンボ！`, combo>=8?'すごすぎ！':combo>=5?'すごい！':''); else if(spd>18 && Math.random()<0.35) popup(['ドカッ！','バキッ！','ガシャーン！'][(Math.random()*3)|0]);
   SFX.smash(Math.min(1,0.5+spd/25)); sfxTone(160,60,0.25,0.35,'sine');
   TR.boost=Math.min(100,TR.boost+6); TR.v.multiplyScalar(0.99); shake=Math.max(shake,0.35);
 }
-const _sq=new Q();
+const _sq=new Q(); const TOPPLE=[];
 function updateFly(dt){
+  for(let k=TOPPLE.length-1;k>=0;k--){ const o=TOPPLE[k]; if(o.broken){ o.falling=0; TOPPLE.splice(k,1); continue; } if(simTime>=o.falling){ TOPPLE.splice(k,1); o.falling=0; breakSmash(o,null,true); } }
   for(let k=FLY.length-1;k>=0;k--){ const f=FLY[k]; f.t+=dt;
     const b=f.body; _sq.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);
     f.m.quaternion.copy(_sq); f.m.position.set(b.position.x,b.position.y,b.position.z).sub(_a.set(0,f.yoff,0).applyQuaternion(_sq));
@@ -813,7 +824,16 @@ function showFreeEnd(){ const n=MRES.filter(Boolean).length, N=MISSIONS.length;
   $('meCards').innerHTML=[['📦','こわした かず',`${smashCount}<small>こ</small>`],['⭐','あつめた スター',`${starsGot}<small>/${STARS.length}</small>`]]
     .map(c=>`<div class="card"><div class="ic">${c[0]}</div><div class="lb">${c[1]}</div><div class="vl">${c[2]}</div></div>`).join('');
   $('mend').style.display='flex'; paused=true; sfxTone(784,784,0.3,0.25,'triangle'); }
-function startMission(i){ if(i===0) missionCarry=0; missionIdx=i; missionT0=simTime; missionLimit=i<MISSIONS.length?MISSIONS[i].limit+missionCarry:0; missionCarry=0; if(i>=MISSIONS.length){ missionText(); showFreeEnd(); return; } missionBase=smashCount; if(i===2) bestAir=0; if(i===3) flipDone=false; missionText(); }
+let freeCel=0, freeOrbit=0, freeFw=0;
+function freeFinish(){ const n=MRES.filter(Boolean).length;
+  popup(n===MISSIONS.length?'ぜんぶ クリア！':'おしまい！', `クリア ${n} / ${MISSIONS.length}`); SFX.clear();
+  [523,659,784,1047,784,1047,1319].forEach((f,i)=>sfxTone(f,f,0.32,0.25,'triangle',0.4+i*0.14)); confetti();
+  slowT=1.6; freeCel=5.5; freeOrbit=camState.yaw; freeFw=0; }
+function updateFreeCel(dt){ if(freeCel<=0) return; freeCel-=dt; freeFw-=dt;
+  if(freeFw<=0){ freeFw=rand(0.18,0.4); firework(TR.p.clone().add(new V3(rand(-25,25),rand(14,26),rand(-25,25)))); }
+  if(Math.random()<0.3) emit(TR.p.clone().add(new V3(rand(-6,6),8,rand(-6,6))),new V3(rand(-2,2),rand(0,3),rand(-2,2)),0.4,[0xff4d6d,0xffd23f,0x3bceac,0x5e8bff][(Math.random()*4)|0],2,0,3,0.4,1);
+  if(freeCel<=0){ freeCel=0; showFreeEnd(); } }
+function startMission(i){ if(i===0) missionCarry=0; missionIdx=i; missionT0=simTime; missionLimit=i<MISSIONS.length?MISSIONS[i].limit+missionCarry:0; missionCarry=0; if(i>=MISSIONS.length){ missionText(); freeFinish(); return; } missionBase=smashCount; if(i===2) bestAir=0; if(i===3) flipDone=false; missionText(); }
 function checkMission(){
   if(missionIdx>=MISSIONS.length||missionDoneT>=0) return;
   const m=MISSIONS[missionIdx]; const ok=m.goal? m.prog()>=m.goal : m.done();
@@ -1288,7 +1308,7 @@ function truckStep(h){
   const mag = Math.min(1, Math.hypot(sx,sy));
   const back = sy < -0.6 && -sy > Math.abs(sx)*1.4;
   const frozen = RACE.on && RACE.state==='count';
-  const done = RACE.on && RACE.state==='done';
+  const done = (RACE.on && RACE.state==='done') || freeCel>0;
   const thrAmt = (back||frozen||done) ? 0 : 1;
   const throttle = thrAmt>0;
   TR.throttle=thrAmt;
@@ -1500,6 +1520,8 @@ function updateTruckVisual(dt){
   flameSprites.forEach((s,i)=>{ s.visible=TR.boosting; if(s.visible){ s.position.copy(TR.stacks[i]).add(_a.set(0,0.5+Math.random()*0.3,0)); s.scale.set(0.9+Math.random()*0.4,1.5+Math.random()*0.8,1); } });
 }
 function updateCamera(dt){
+  if(freeCel>0){ freeOrbit+=dt*0.6; const a=freeOrbit;
+    camera.position.set(TR.p.x+Math.sin(a)*13, TR.p.y+4.5, TR.p.z+Math.cos(a)*13); camera.lookAt(TR.p.x,TR.p.y+1,TR.p.z); camState.pos.copy(camera.position); camState.yaw=a; return; }
   if(RACE.on && RACE.state==='done' && RACE.celebrate>0){ RACE.orbitA+=dt*0.6; const a=RACE.orbitA;
     camera.position.set(TR.p.x+Math.sin(a)*13, TR.p.y+4.5, TR.p.z+Math.cos(a)*13); camera.lookAt(TR.p.x,TR.p.y+1,TR.p.z); camState.pos.copy(camera.position); camState.yaw=a; return; }
   const fw=_fw.set(0,0,-1).applyQuaternion(TR.q); const spd=TR.v.length();
@@ -1543,7 +1565,10 @@ function simulate(dtReal){
       const l=_a.copy(s.pos).sub(TR.p).addScaledVector(TR.v,-0.07).applyQuaternion(_qi); const r=s.k.r*SK;
       if(Math.abs(l.x)<1.9+r*0.5 && l.y<1.5+r && l.y>-2.0-r && Math.abs(l.z)<2.6+r*0.5) breakSmash(s,_fw); } }
   // respawn smashables
-  for(const s of SMASH){ if(s.broken && simTime-s.brokenAt>25 && s.pos.distanceTo(TR.p)>30){ s.broken=false; s.g.visible=true; } }
+  for(const s of SMASH){ if(s.broken && simTime-s.brokenAt>25 && s.pos.distanceTo(TR.p)>30){
+    // come back only once whatever it sits on is back (no floating crates)
+    let ok=true; for(const o of SMASH){ if(!o.broken||o===s) continue; const dy=s.g.position.y-o.g.position.y; if(dy>0.3*SK && Math.abs(o.g.position.x-s.g.position.x)<1.15*SK && Math.abs(o.g.position.z-s.g.position.z)<1.15*SK){ ok=false; break; } }
+    if(ok){ s.broken=false; s.g.visible=true; } } }
   // debris
   for(let i=DEBRIS.length-1;i>=0;i--){ const d=DEBRIS[i]; d.mesh.position.copy(d.body.position); d.mesh.quaternion.copy(d.body.quaternion); const age=simTime-d.born;
     if(age>14){ const k=Math.max(0.01,1-(age-14)/1.2); d.mesh.scale.setScalar(k); if(age>15.2) removeDebris(i); } }
@@ -1559,7 +1584,7 @@ function simulate(dtReal){
     if(thr||TR.boosting) for(const s of TR.stacks){ const p=_a.copy(s).applyQuaternion(TR.q).add(TR.p); emit(p,new V3(rand(-.3,.3),2.5,rand(-.3,.3)),0.5,TR.boosting?0x553322:0x555555,0.7,3,-1,1,0.45); }
   }
   updateParticles(dt);
-  updateItems(dt); updateFences(); updateChaos(dt); updateFly(dt); updateRings(dt); updateCoins(dt); updateDeckFade(dt); updateCelebrate(dt);
+  updateItems(dt); updateFences(); updateChaos(dt); updateFly(dt); updateRings(dt); updateCoins(dt); updateDeckFade(dt); updateCelebrate(dt); updateFreeCel(dt);
   if(RACE.on) raceUpdate(dt); else checkMission();
   $('hSmash').textContent=smashCount; $('pCoin').style.display=(RACE.on&&COINS.length)?'':'none';
   $('bBoost').style.setProperty('--g',(TR.boost/100).toFixed(3));
@@ -1607,7 +1632,7 @@ let MODE=null;
 function snapCam(){ camState.yaw=Math.atan2(-(new V3(0,0,-1).applyQuaternion(TR.q)).x,-(new V3(0,0,-1).applyQuaternion(TR.q)).z);
   camState.pos.set(TR.p.x+Math.sin(camState.yaw)*12, TR.p.y+5, TR.p.z+Math.cos(camState.yaw)*12); camState.look.copy(TR.p); }
 function start(mode='free'){ if(typeof mode!=='string') mode='free'; ground.visible=true; document.body.classList.remove('ontitle'); setEasy(true);
-  unlockAudio(); MODE=mode; [523,659,784].forEach((f,i)=>sfxTone(f,f,0.18,0.22,'triangle',0.02+i*0.09));
+  unlockAudio(); MODE=mode; freeCel=0; [523,659,784].forEach((f,i)=>sfxTone(f,f,0.18,0.22,'triangle',0.02+i*0.09));
   if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; startMission(0); }
   else { if(mode==='zig') buildZig(); else buildEight(); $('hStarL').textContent='ラップ'; raceReset(); $('tReset').textContent='コースに もどる'; }
   scene.background=skyTex; scene.fog=FOG; camera.clearViewOffset(); $('tbg').style.display='none'; resetTruck(); snapCam(); $('title').classList.add('hidden'); started=true; last=performance.now();
@@ -1635,7 +1660,7 @@ stickRest();
 /* ================= test hooks ================= */
 window.__G = { TR, input, SMASH, STARS, MISSIONS, heightAt, resetTruck,
   get smashCount(){return smashCount;}, get starsGot(){return starsGot;}, get missionIdx(){return missionIdx;}, get bestAir(){return bestAir;}, get simTime(){return simTime;},
-  start, simulate, SURF, RACE, RINGS, COINS, get deckA(){return deckA;}, FLY, showResult, COURSE, SPRINGS, FENCES, CANS, PADS, get MODE(){return MODE;}, setPaused(v){paused=v;}, render(){renderer.render(scene,camera);}, stop(){ started=false; }, scene, camera, renderer };
+  start, simulate, SURF, RACE, RINGS, COINS, get deckA(){return deckA;}, FLY, showResult, COURSE, SPRINGS, FENCES, CANS, PADS, get MODE(){return MODE;}, setPaused(v){paused=v;}, freeFinish, get freeCel(){return freeCel;}, render(){renderer.render(scene,camera);}, stop(){ started=false; }, scene, camera, renderer };
 </script>
 </body>
 </html>
