@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-a</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-b</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -566,7 +566,7 @@ world.addBody(truckBody);
 
 
 function launchTo(T){ const dx=T.x-TR.p.x, dz=T.z-TR.p.z, D=Math.hypot(dx,dz); const g=GRAV*0.78; const Tf=clamp(2.2+D/90,2.3,3.0);
-  TR.v.set(dx/Tf,(T.y+1.8-TR.p.y+0.5*g*Tf*Tf)/Tf,dz/Tf); TR.w.multiplyScalar(0.3); TR.q.setFromAxisAngle(Y,yawOf(_a.set(dx,0,dz))); TR.inAir=true;
+  TR.v.set(dx/Tf,(T.y+1.8-TR.p.y+0.5*g*Tf*Tf)/Tf,dz/Tf); TR.w.multiplyScalar(0.3); _a.set(dx/D,0,dz/D); if(T.fx!==undefined){ _a.multiplyScalar(0.35); _a.x+=T.fx*0.65; _a.z+=T.fz*0.65; } TR.q.setFromAxisAngle(Y,yawOf(_a)); TR.inAir=true;
   SFX.spring(); shake=Math.max(shake,0.35); popup('ジャンプだい！','コースへ もどるよ'); }
 function resetTruck(p=START.p, yaw=START.yaw){ if(!TR.pp){ TR.pp=new V3(); TR.qp=new Q(); }
   TR.p.set(p.x, heightAt(p.x,p.z,99)+2.2, p.z); TR.v.set(0,0,0); TR.w.set(0,0,0); TR.q.setFromAxisAngle(Y,yaw); TR.inAir=false; TR.airT=0;
@@ -853,13 +853,18 @@ const fenceMat=new THREE.MeshStandardMaterial({map:fenceTex,roughness:.8});
 const BUCKET=new Map();
 function bake(geo,mat,x,y,z,rot,pitch=0){ const m=new THREE.Matrix4().makeRotationY(rot); if(pitch) m.multiply(new THREE.Matrix4().makeRotationX(-pitch)); m.setPosition(x,y,z);
   let g=geo.index?geo.toNonIndexed():geo; g.applyMatrix4(m); g.clearGroups(); let L=BUCKET.get(mat); if(!L){L=[];BUCKET.set(mat,L);} L.push(g); }
-function flushBuckets(){ for(const [mat,L] of BUCKET){ const g=mergeGeometries(L,false); const m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.castShadow=(mat===stoneMat||mat===railMat||!!mat.userData.deck); scene.add(m);} BUCKET.clear(); }
+function flushBuckets(){ for(const [mat,L] of BUCKET){ const g=mergeGeometries(L,false); const m=new THREE.Mesh(g,mat); m.receiveShadow=true; m.castShadow=(mat===stoneMat||mat===railMat||!!mat.userData.deck); if(mat.userData.deck) DECKMESH.push(m); scene.add(m);} BUCKET.clear(); }
 
 /* bridge decks fade out while the truck is underneath */
-const DECKM=[], DECKIDX=[]; let deckA=1;
+const DECKM=[], DECKIDX=[], DECKMESH=[]; let deckA=1;
 function updateDeckFade(dt){ if(!DECKM.length||!COURSE.S) return; let under=false;
-  if(TR.p.y<6){ const S=COURSE.S; for(let k=0;k<DECKIDX.length;k++){ const q=S[DECKIDX[k]]; if(q.y>TR.p.y+1.0 && Math.hypot(q.x-TR.p.x,q.z-TR.p.z)<ROADW/2+4){ under=true; break; } } }
-  deckA=lerp(deckA,under?0.16:1,Math.min(1,dt*9));
+  if(TR.p.y<6){ const S=COURSE.S; const cx=camera.position.x, cz=camera.position.z, vx=TR.p.x-cx, vz=TR.p.z-cz, vv=vx*vx+vz*vz||1;
+    for(let k=0;k<DECKIDX.length;k++){ const q=S[DECKIDX[k]]; if(q.y<TR.p.y+1.0) continue;
+      if(Math.hypot(q.x-TR.p.x,q.z-TR.p.z)<ROADW/2+6){ under=true; break; }
+      // the bridge is between the camera and the truck
+      const t=clamp(((q.x-cx)*vx+(q.z-cz)*vz)/vv,0,1); if(Math.hypot(q.x-(cx+vx*t),q.z-(cz+vz*t))<ROADW/2+3 && Math.hypot(q.x-TR.p.x,q.z-TR.p.z)<60){ under=true; break; } } }
+  deckA=lerp(deckA,under?0.1:1,Math.min(1,dt*9));
+  for(const m of DECKMESH) m.castShadow=deckA>0.6;
   for(const m of DECKM){ const t=deckA<0.995; if(m.transparent!==t){ m.transparent=t; m.needsUpdate=true; } m.opacity=deckA; m.depthWrite=deckA>0.6; } }
 
 /* items: boost pads, boost cans, springs (shared by both maps) */
@@ -1017,7 +1022,7 @@ function buildEight(){
     let e=H*Math.pow((1+Math.cos(t))/2,3);
     for(const tc of [Math.PI+0.95, Math.PI-0.95+2*Math.PI, Math.PI-0.95]) e+=2.8*Math.exp(-Math.pow((t-tc)/0.13,2)); // crests
     pts.push(new V3(A*Math.sin(t), e, B*Math.sin(2*t))); }
-  buildTrack(pts,{key:'eight',name:'8の字コース',kicker:0.505,whoops:0.15});
+  buildTrack(pts,{key:'eight',name:'8の字コース',kicker:0.505,whoops:0.15,breakFr:[[0.05,0.17]]});
 }
 function buildTrack(pts,opt){
   const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');
@@ -1026,7 +1031,7 @@ function buildTrack(pts,opt){
   const F=S.map((_,i)=>tangentAt(i)), Lf=F.map(leftOf);
   const arcFar=(i,j)=>{ const d=Math.abs(i-j); return Math.min(d,N-d)>N/6; };
   // which samples are on the bridge over the other branch
-  const deckMat=stoneMat.clone(); deckMat.userData.deck=true; const deckRail=railMat.clone(); deckRail.userData.deck=true; DECKM.length=0; DECKM.push(deckMat,deckRail);
+  const deckMat=stoneMat.clone(); deckMat.userData.deck=true; const deckRail=railMat.clone(); deckRail.userData.deck=true; DECKM.length=0; DECKMESH.length=0; DECKM.push(deckMat,deckRail);
   const deck=S.map((p,i)=>{ if(p.y<3) return false; for(let j=0;j<N;j++){ if(!arcFar(i,j)||S[j].y>1.5) continue; if(Math.hypot(p.x-S[j].x,p.z-S[j].z)<ROADW/2+9) return true; } return false; });
   DECKIDX.length=0; deck.forEach((d,i)=>{ if(d) DECKIDX.push(i); });
   // sharp corners -> some get a slippery oil patch + breakable fences on the outside (accidental course-outs)
@@ -1034,6 +1039,9 @@ function buildTrack(pts,opt){
   const CORN=[]; if(opt.slick){ for(let i=0;i<N;i++){ const t=turnAt(i); if(t>0.9 && t>=turnAt((i+N-1)%N) && t>turnAt((i+1)%N) && S[i].y<1){ const left=F[(i+12)%N].dot(Lf[(i+N-12)%N])>0; if(Math.min(i,N-i)>24) CORN.push({i,out:left?-1:1}); } } }
   const SLICK=CORN.filter((_,k)=>k%3===1), KICKC=CORN.filter((_,k)=>k%3===2);
   const fenceZone=new Map(); for(const c of [...SLICK,...KICKC]) for(let d=-16;d<=6;d++) fenceZone.set(((c.i+d+N)%N)+':'+c.out,1);
+  // walls you tend to slam into at full boost -> breakable fences on the outside of the bend
+  if(opt.breakFr) for(const [fa,fb] of opt.breakFr) for(let i=Math.floor(fa*N);i<=Math.ceil(fb*N);i++){ const k=(i+N)%N; const a=F[(k+N-10)%N], b=F[(k+10)%N]; const tr=a.x*b.z-a.z*b.x;
+    for(const sd of (Math.abs(tr)<0.06?[1,-1]:[tr>0?1:-1])) fenceZone.set(k+':'+sd,2); }
   const nearOther=(x,z,i,dist)=>{ for(let j=0;j<N;j+=1){ if(!arcFar(i,j)) continue; if(Math.hypot(x-S[j].x,z-S[j].z)<dist) return true; } return false; };
   // road surface: elevated pieces (solid, or a thin bridge deck)
   for(let i=0;i<N;i++){ const a=S[i], b=S[(i+1)%N]; if(a.y<0.05&&b.y<0.05) continue;
@@ -1045,12 +1053,15 @@ function buildTrack(pts,opt){
     else { addSurf(o); bake(wedgeGeo(ROADW+1.5,len+0.6,a.y,b.y,3),stoneMat,cx,0,cz,rot); if(a.y>0.6) rampPhysics(Object.assign({},o)); }
   }
   // road ribbon (visual)
-  { const P=[],U=[]; let v=0;
-    for(let i=0;i<N;i++){ const j=(i+1)%N; const a=S[i], b=S[j]; const la=Lf[i], lb=Lf[j]; const hw=ROADW/2; const dv=a.distanceTo(b)/ROADW;
+  const deckRoad=new THREE.MeshStandardMaterial({map:roadTex,roughness:.9,polygonOffset:true,polygonOffsetFactor:-1,side:THREE.DoubleSide}); DECKM.push(deckRoad);
+  const deckWood=woodMat.clone(); DECKM.push(deckWood);
+  for(const onDeck of [false,true]){ const P=[],U=[]; let v=0;
+    for(let i=0;i<N;i++){ const j=(i+1)%N; const isD=deck[i]||deck[j]||deck[(i+N-1)%N]||deck[(j+1)%N]; const a=S[i], b=S[j]; const la=Lf[i], lb=Lf[j]; const hw=ROADW/2; const dv=a.distanceTo(b)/ROADW;
       const A1=[a.x+la.x*hw,a.y+0.05,a.z+la.z*hw], A2=[a.x-la.x*hw,a.y+0.05,a.z-la.z*hw], B1=[b.x+lb.x*hw,b.y+0.05,b.z+lb.z*hw], B2=[b.x-lb.x*hw,b.y+0.05,b.z-lb.z*hw];
-      P.push(...A1,...A2,...B2, ...A1,...B2,...B1); U.push(0,v, 1,v, 1,v+dv, 0,v, 1,v+dv, 0,v+dv); v+=dv; }
+      if(isD===onDeck){ P.push(...A1,...A2,...B2, ...A1,...B2,...B1); U.push(0,v, 1,v, 1,v+dv, 0,v, 1,v+dv, 0,v+dv); } v+=dv; }
+    if(!P.length) continue;
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); g.computeVertexNormals();
-    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:roadTex,roughness:.9,polygonOffset:true,polygonOffsetFactor:-1,side:THREE.DoubleSide})); m.receiveShadow=true; scene.add(m); }
+    const m=new THREE.Mesh(g,onDeck?deckRoad:new THREE.MeshStandardMaterial({map:roadTex,roughness:.9,polygonOffset:true,polygonOffsetFactor:-1,side:THREE.DoubleSide})); m.receiveShadow=true; scene.add(m); }
   // walls: buildings, bridge railings, and breakable fences
   let seg=0;
   for(let i=0;i<N;i+=2){ const p=S[i], f=F[i], l=Lf[i]; const rot=Math.atan2(f.x,f.z);
@@ -1060,7 +1071,7 @@ function buildTrack(pts,opt){
       const dep=7, off=ROADW/2+dep/2; const x=p.x+l.x*sd*off, z=p.z+l.z*sd*off;
       if(nearOther(x,z,i,ROADW/2+dep/2+1.5)) continue;
       seg++;
-      if(seg%11===5 || fenceZone.has(i+':'+sd) || fenceZone.has(((i+1)%N)+':'+sd)){ const h=p.y+4.5; const o=addSurf({type:'box',cx:x,cz:z,w:dep,d:6.6,h,rot,breakable:true,bot0:p.y});
+      if(seg%11===5 || fenceZone.has(i+':'+sd) || fenceZone.has(((i+1)%N)+':'+sd)){ const tall=fenceZone.get(i+':'+sd)===2||fenceZone.get(((i+1)%N)+':'+sd)===2; const h=p.y+(tall?8:4.5); const o=addSurf({type:'box',cx:x,cz:z,w:dep,d:6.6,h,rot,breakable:true,bot0:p.y});
         const m=new THREE.Mesh(boxGeo(dep,h,6.6,[4,4]),fenceMat); m.position.set(x,h/2,z); m.rotation.y=rot; m.castShadow=true; scene.add(m); o.mesh=m; FENCES.push(o); continue; }
       const h=p.y+rand(6,10); const mat=facadeMats[(seg*7+i)%facadeMats.length];
       addSurf({type:'box',cx:x,cz:z,w:dep,d:6.8,h,rot}); bake(boxGeo(dep,h,6.8,[3,3.2]),mat,x,h/2,z,rot); bake(new THREE.BoxGeometry(dep+0.4,0.5,7.2),roofMat,x,h+0.25,z,rot);
@@ -1099,7 +1110,7 @@ function buildTrack(pts,opt){
     for(const [di,sd] of [[-16,1],[-4,-1]]){ const i=(bc+di+N)%N; const p=S[i], f=F[i], l=Lf[i]; const ang=0.38*sd;
       const dir=f.clone().applyAxisAngle(Y,ang); const x=p.x+l.x*sd*7, z=p.z+l.z*sd*7;
       { const o={type:'ramp',cx:x,cz:z,w:10,d:8,h0:p.y,h1:p.y+1.9,rot:Math.atan2(dir.x,dir.z),kicker:true,push:{x:l.x*sd,z:l.z*sd},bot:p.y-0.6}; addSurf(o);
-        const m=new THREE.Mesh(wedgeGeo(10,8,0.02,1.9,2),woodMat); m.position.set(x,p.y,z); m.rotation.y=o.rot; m.castShadow=true; scene.add(m); }
+        const m=new THREE.Mesh(wedgeGeo(10,8,0.02,1.9,2),deckWood); m.position.set(x,p.y,z); m.rotation.y=o.rot; m.castShadow=true; scene.add(m); DECKMESH.push(m); }
       const j=(i+5)%N; addRing(new V3(S[j].x+l.x*sd*12,S[j].y+5.5,S[j].z+l.z*sd*12),F[j]); }
     { const i=(bc+10)%N; const sd=1, l=Lf[i]; const row={coins:[],got:0,cx:S[i].x+l.x*sd*10,cz:S[i].z+l.z*sd*10};
       for(let k=0;k<6;k++){ const j=(i+k*2)%N, lj=Lf[j]; const g=new THREE.Group(); g.add(new THREE.Mesh(coinGeo,coinMat)); g.children[0].rotation.y=Math.atan2(F[j].x,F[j].z);
@@ -1138,31 +1149,29 @@ function buildTrack(pts,opt){
     free.sort(()=>Math.random()-0.5);
     // big return ramps: far enough from the course, long gentle slope, boost pad and a clear run-up lane behind
     const segD=(x,z,a,b)=>{ const vx=b.x-a.x, vz=b.z-a.z; const t=clamp(((x-a.x)*vx+(z-a.z)*vz)/(vx*vx+vz*vz),0,1); return Math.hypot(x-(a.x+vx*t),z-(a.z+vz*t)); };
-    // diagonal return ramps: take off from outside at ~28 degrees to the road and land heading the way the course goes
-    const BR=[]; const cand=[]; const PH=0.49;
-    const lowOK=S.map((p,m)=>{ if(p.y>3.2||deck[m]) return false; for(let q=0;q<N;q++){ if(S[q].y>4.5 && Math.hypot(S[q].x-p.x,S[q].z-p.z)<ROADW/2+8) return false; } return true; });
-    const DBG={a:0,tw:0,bnd:0,spr:0,clr:0}; const RT=62;
-    for(let j=10;j<N-10;j+=2){ if(S[j].y>3.2){DBG.a++; continue;} let lowAll=true; for(let d=-6;d<=6;d++) if(!lowOK[(j+d+N)%N]) lowAll=false; if(!lowAll){DBG.a++; continue;}
-      const tw=Math.acos(clamp(F[(j+N-6)%N].dot(F[(j+6)%N]),-1,1)); if(tw>0.5){DBG.tw++; continue;}
-      for(const sd of [1,-1]){ const T=S[j].clone(); T.y=0;
+    // return ramps: right beside the course, facing the way the course goes (a little inward) -> keep driving forward and hop back in
+    const BR=[]; const cand=[]; const PH=0.3, OFF=ROADW/2+21;
+    for(let j=0;j<N;j+=3){ if(S[j].y>2.5||deck[j]) continue;
+      for(const sd of [1,-1]){
         const dir=F[j].clone().multiplyScalar(Math.cos(PH)).addScaledVector(Lf[j],-sd*Math.sin(PH)).normalize();
-        const E=T.clone().addScaledVector(dir,-RT);
-        const a={x:E.x-dir.x*66,z:E.z-dir.z*66}, e={x:E.x+dir.x*2,z:E.z+dir.z*2};
-        if(Math.abs(a.x)>WX-6||Math.abs(a.z)>WZ-16||Math.abs(E.x)>WX-6||Math.abs(E.z)>WZ-16){DBG.bnd++; continue;}
-        let clear=true; for(let m=0;m<N;m++){ if(segD(S[m].x,S[m].z,a,e)<ROADW/2+9){ clear=false; break; } }
-        if(clear) cand.push({j,sd,E,dir,a,e}); else DBG.clr++; } }
-    window.__dbg=DBG;
-    window.__cand=cand.length; window.__low=lowOK.filter(x=>x).length; window.__N=N;
-    for(const fr of [0.08,0.25,0.42,0.58,0.75,0.92]){ let best=null,bd=1e9;
-      for(const c of cand){ if(BR.some(q=>Math.hypot(q.E.x-c.E.x,q.E.z-c.E.z)<60)) continue; const d=Math.min(Math.abs(c.j-fr*N),N-Math.abs(c.j-fr*N)); if(d<bd){ bd=d; best=c; } }
-      if(best&&bd<N*0.12) BR.push(best); }
+        const E=S[j].clone().setY(0).addScaledVector(Lf[j],sd*OFF);
+        const a={x:E.x-dir.x*34,z:E.z-dir.z*34}, e={x:E.x+dir.x*3,z:E.z+dir.z*3};
+        if(Math.abs(a.x)>WX-10||Math.abs(a.z)>WZ-18||Math.abs(E.x)>WX-10||Math.abs(E.z)>WZ-18) continue;
+        let clear=true; for(let m=0;m<N;m++){ if(segD(S[m].x,S[m].z,a,e)<ROADW/2+11){ clear=false; break; } }
+        if(!clear) continue;
+        let k=(j+14)%N; for(let t=0;t<8&&(deck[k]||S[k].y>3);t++) k=(k+3)%N;
+        cand.push({j,sd,E,dir,a,e,k}); } }
+    window.__cand=cand.length; window.__N=N;
+    for(const sd of [1,-1]){ let lastJ=-1e9;
+      for(const c of cand.filter(c=>c.sd===sd)){ if(c.j-lastJ<N/13) continue; if(BR.some(q=>Math.hypot(q.E.x-c.E.x,q.E.z-c.E.z)<45)) continue;
+        BR.push(c); lastJ=c.j; } }
     COURSE.BR=BR;
     for(const [x,z] of chosen){ if(BR.some(q=>segD(x,z,q.a,q.e)<14)) continue; addSpring(x,z); }
-    const retSign=canvasTex(256,128,(g,w,h)=>{ g.fillStyle='#2f7fe0'; g.beginPath(); g.roundRect(4,4,w-8,h-8,24); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.font='bold 40px "BIZ UDPGothic",sans-serif'; g.fillText('ここから',128,52); g.fillText('コースへ ⇒',128,102); });
-    for(const q of BR){ const c=q.E.clone().addScaledVector(q.dir,-15); const T=S[q.j];
-      addRamp({cx:c.x,cz:c.z,w:16,d:30,h0:0,h1:7,rot:Math.atan2(q.dir.x,q.dir.z),kicker:true,ret:{x:T.x,y:T.y,z:T.z}},woodMat);
-      addPad(q.E.x-q.dir.x*38,q.E.z-q.dir.z*38,q.dir); addPad(q.E.x-q.dir.x*52,q.E.z-q.dir.z*52,q.dir);
-      const sg=new THREE.Sprite(new THREE.SpriteMaterial({map:retSign})); sg.scale.set(6,3,1); sg.position.set(q.E.x-q.dir.x*60,13,q.E.z-q.dir.z*60); scene.add(sg); }
+    const retSign=canvasTex(256,128,(g,w,h)=>{ g.fillStyle='#2f7fe0'; g.beginPath(); g.roundRect(4,4,w-8,h-8,24); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.font='bold 40px "BIZ UDPGothic",sans-serif'; g.fillText('ジャンプで',128,52); g.fillText('コースへ',128,102); });
+    for(const q of BR){ const c=q.E.clone().addScaledVector(q.dir,-7); const T=S[q.k];
+      addRamp({cx:c.x,cz:c.z,w:12,d:14,h0:0,h1:3.4,rot:Math.atan2(q.dir.x,q.dir.z),kicker:true,ret:{x:T.x,y:T.y,z:T.z,fx:F[q.k].x,fz:F[q.k].z}},woodMat);
+      addPad(q.E.x-q.dir.x*24,q.E.z-q.dir.z*24,q.dir);
+      const sg=new THREE.Sprite(new THREE.SpriteMaterial({map:retSign})); sg.scale.set(5,2.5,1); sg.position.set(q.E.x-q.dir.x*31,6,q.E.z-q.dir.z*31); scene.add(sg); }
     let k=0; for(const [x,z,md] of free){ if(BR.some(q=>segD(x,z,q.a,q.e)<12)) continue; const t=k%5; k++;
       if(t===0) tower(x,z,0.5,rand(3,6)|0);
       else if(t===1) addBall(x,z);
