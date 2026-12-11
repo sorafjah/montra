@@ -29,6 +29,10 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
 .gc{display:inline-flex;align-items:center;justify-content:center;width:1.15em;height:1.15em;border-radius:50%;font-style:normal;font-size:.95em;line-height:1;vertical-align:-0.18em;color:#a85f00;-webkit-text-stroke:0;text-shadow:none;background:radial-gradient(circle at 35% 30%,#fff6b0 0 12%,#ffd21f 35%,#e09a00 75%,#a86400 100%);box-shadow:inset 0 0 0 .1em #c27a00}
 #gear{top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 10px);width:52px;height:52px;border-radius:50%;
  border:none;background:none;color:#fff;font-size:34px;text-shadow:0 0 4px rgba(0,0,0,.7),0 2px 3px rgba(0,0,0,.5);font-family:inherit;display:flex;align-items:center;justify-content:center}
+#tlim{position:fixed;z-index:7;pointer-events:none;display:none;left:50%;top:46%;transform:translate(-50%,-50%) scale(1);font-weight:700;font-size:clamp(40px,11vmin,110px);color:#fff;
+ -webkit-text-stroke:.07em #b3122a;paint-order:stroke fill;text-shadow:0 .06em 0 #b3122a;white-space:nowrap;transition:left .7s ease,top .7s ease,font-size .7s ease,opacity .5s}
+#tlim.corner{left:calc(100% - 150px);top:calc(env(safe-area-inset-top) + 92px);font-size:clamp(26px,5vmin,44px);-webkit-text-stroke:.1em #b3122a}
+#tlim.pulse{animation:tlp 1s ease-in-out infinite}@keyframes tlp{50%{color:#ffd23f}}
 #popup{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;text-align:center;
  font-size:clamp(30px,8vmin,72px);color:#ffe14d;-webkit-text-stroke:2px #8a1f5a;text-shadow:0 5px 0 #8a1f5a,0 0 24px rgba(255,120,200,.6);white-space:nowrap}
 #cpop{position:fixed;left:50%;top:21%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;font-size:clamp(30px,7vmin,60px);color:#ffd21f;-webkit-text-stroke:2px #7a4a00;text-shadow:0 4px 0 #7a4a00;opacity:0;white-space:nowrap}
@@ -124,7 +128,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
 <div id="hud" class="ui"><div class="pill"><span id="hStarL">★</span> <b id="hStar">0/3</b></div><div class="pill">こわした <b id="hSmash">0</b></div><div class="pill" id="pCoin" style="display:none"><i class="gc">★</i> <b id="hCoin">0</b></div></div>
 <div id="mission" class="ui"></div>
 <button id="gear" class="ui" aria-label="せってい">⚙</button>
-<div id="popup"></div><div id="cpop"></div>
+<div id="popup"></div><div id="cpop"></div><div id="tlim"></div>
 <button id="bReturn" class="big" style="display:none;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 78px);transform:translateX(-50%);z-index:7;background:#e8501a">コースに もどる</button>
 <button id="bTurn" class="big" style="display:none;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 78px);transform:translateX(-50%);z-index:7;background:#2f7fe0">むきを なおす ↻</button>
 <div id="stickzone"></div>
@@ -141,7 +145,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-n</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-o</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -1265,14 +1269,14 @@ function buildZig(){
 let BEST={};
 try{ BEST=JSON.parse(localStorage.getItem('montra_best')||'{}'); }catch(e){}
 function fmtT(t){ const m=Math.floor(t/60), s=t-m*60; return `${m}:${s<10?'0':''}${s.toFixed(1)}`; }
-function raceReset(){ Object.assign(RACE,{lap:1,t:0,state:'count',cd:3.6,wrongT:0,lastBeep:4,idx:COURSE.N-6,q:0,offT:0,lastOn:COURSE.N-6,bonus:0,rings:0,smash:0,tricks:0,fences:0,springs:0,maxSpd:0,maxAir:0,lapStart:0,laps_t:[],celebrate:0,coins:0,backT:0}); ringsReset(); $('bTurn').style.display='none'; $('result').style.display='none'; }
+function raceReset(){ $('tlim').style.display='none'; Object.assign(RACE,{w60:false,w30:false,timeup:false,lastTick:-1,lap:1,t:0,state:'count',cd:3.6,wrongT:0,lastBeep:4,idx:COURSE.N-6,q:0,offT:0,lastOn:COURSE.N-6,bonus:0,rings:0,smash:0,tricks:0,fences:0,springs:0,maxSpd:0,maxAir:0,lapStart:0,laps_t:[],celebrate:0,coins:0,backT:0}); ringsReset(); $('bTurn').style.display='none'; $('result').style.display='none'; }
 function raceHud(){ $('hStar').textContent = RACE.state==='done' ? 'ゴール！' : `${Math.min(RACE.lap,RACE.laps)}/${RACE.laps}`;
   $('mission').innerHTML=`<small>${RACE.name}　ベスト ${BEST[RACE.key]?fmtT(BEST[RACE.key]):'--'}</small>タイム ${fmtT(Math.max(0,RACE.t-RACE.bonus))}`; }
 function raceUpdate(dt){
   const N=COURSE.N;
   if(RACE.state==='count'){ RACE.cd-=dt; const n=Math.ceil(RACE.cd-0.6);
     if(n!==RACE.lastBeep && n>=0){ RACE.lastBeep=n; if(n>0){ popup(String(n)); sfxTone(660,660,0.18,0.3,'triangle'); } else { popup('GO！'); sfxTone(1320,1320,0.4,0.35,'triangle'); RACE.state='run'; } } }
-  else if(RACE.state==='run'){ RACE.t+=dt; RACE.maxSpd=Math.max(RACE.maxSpd,TR.v.length()); }
+  else if(RACE.state==='run'){ RACE.t+=dt; RACE.maxSpd=Math.max(RACE.maxSpd,TR.v.length()); raceLimit(); }
   let ni=nearestIdx(TR.p,RACE.idx); const lim=ROADW/2+3.5;
   if(ni.d>lim){ const g=nearestIdx(TR.p,null); if(g.d<=lim) ni=g; }
   if(ni.d<=lim){ const prev=RACE.idx; RACE.idx=ni.i; RACE.lastOn=ni.i; RACE.offT=0;
@@ -1291,7 +1295,19 @@ function raceUpdate(dt){
   $('bTurn').style.display = (RACE.backT||0)>0.9 && TR.contacts>0 ? 'block':'none';
   raceHud();
 }
-function raceFinish(){ RACE.state='done'; const key=RACE.key; const final=Math.max(0,RACE.t-RACE.bonus); RACE.final=final;
+const RLIM=300;
+function raceLimit(){ const el=$('tlim'), rem=RLIM-RACE.t;
+  if(rem<=60 && !RACE.w60){ RACE.w60=true; el.className=''; el.textContent='あと 1ぷん'; el.style.opacity=1; el.style.display='block'; sfxTone(880,880,0.25,0.3,'triangle'); sfxTone(880,880,0.25,0.3,'triangle',0.3);
+    setTimeout(()=>{ if(!RACE.w30){ el.style.opacity=0; setTimeout(()=>{ if(!RACE.w30) el.style.display='none'; },500); } },2200); }
+  if(rem<=30 && !RACE.w30){ RACE.w30=true; el.className=''; el.textContent='あと 30びょう'; el.style.opacity=1; el.style.display='block'; sfxTone(988,988,0.25,0.3,'triangle'); sfxTone(988,988,0.25,0.3,'triangle',0.3);
+    setTimeout(()=>{ el.classList.add('corner','pulse'); },1600); }
+  if(RACE.w30 && el.classList.contains('corner')) el.textContent=`のこり ${Math.max(0,Math.ceil(rem))}`;
+  if(RACE.w30 && rem<=10 && Math.ceil(rem)!==RACE.lastTick){ RACE.lastTick=Math.ceil(rem); if(rem>0) sfxTone(1320,1320,0.08,0.18,'square'); }
+  if(rem<=0) raceTimeUp(); }
+function raceTimeUp(){ RACE.state='done'; RACE.timeup=true; RACE.final=RACE.t; $('tlim').style.display='none';
+  popup('タイムアップ！',`${Math.min(RACE.lap-1,RACE.laps)} しゅう はしったよ`); sfxTone(523,262,0.6,0.3,'sawtooth'); confetti();
+  slowT=1.2; RACE.celebrate=3.5; RACE.orbitA=camState.yaw; RACE.fw=0; }
+function raceFinish(){ $('tlim').style.display='none'; RACE.state='done'; const key=RACE.key; const final=Math.max(0,RACE.t-RACE.bonus); RACE.final=final;
   const nb=!BEST[key]||final<BEST[key]; RACE.newBest=nb; RACE.prevBest=BEST[key];
   if(nb){ BEST[key]=final; try{ localStorage.setItem('montra_best',JSON.stringify(BEST)); }catch(e){} }
   popup('ゴール！',fmtT(final)); SFX.clear(); [523,659,784,1047,784,1047,1319].forEach((f,i)=>sfxTone(f,f,0.32,0.25,'triangle',0.4+i*0.14)); confetti();
@@ -1303,7 +1319,7 @@ function updateCelebrate(dt){ if(!RACE.on||RACE.state!=='done'||RACE.celebrate<=
   RACE.celebrate-=dt; RACE.fw-=dt; if(RACE.fw<=0){ RACE.fw=rand(0.18,0.4); firework(TR.p.clone().add(new V3(rand(-25,25),rand(14,26),rand(-25,25)))); }
   if(Math.random()<0.3) emit(TR.p.clone().add(new V3(rand(-6,6),8,rand(-6,6))),new V3(rand(-2,2),rand(0,3),rand(-2,2)),0.4,[0xff4d6d,0xffd23f,0x3bceac,0x5e8bff][(Math.random()*4)|0],2,0,3,0.4,1);
   if(RACE.celebrate<=0) showResult(); }
-function medalOf(){ const len=COURSE.N*3*RACE.laps; const v=len/RACE.final; return v>23?['🥇','きんメダル']:v>18?['🥈','ぎんメダル']:['🥉','どうメダル']; }
+function medalOf(){ if(RACE.timeup) return ['🌱','チャレンジ']; const len=COURSE.N*3*RACE.laps; const v=len/RACE.final; return v>23?['🥇','きんメダル']:v>18?['🥈','ぎんメダル']:['🥉','どうメダル']; }
 function titleOf(){ const R=RACE, T=[];
   if(R.rings>=RINGS.length*RACE.laps && RINGS.length) T.push('そらの リング ハンター');
   if(COINS.length && (R.coins||0)>=COINS.reduce((a,r)=>a+r.coins.length,0)*RACE.laps*0.7) T.push('コイン コレクター');
@@ -1312,10 +1328,10 @@ function titleOf(){ const R=RACE, T=[];
   return T.length? T[(Math.random()*T.length)|0] : 'ナイス ドライバー'; }
 function showResult(){ const R=RACE; const [md,mt]=medalOf();
   $('resMedal').textContent=md; $('resMedalT').textContent=mt; $('resTitle').textContent=titleOf();
-  $('resTime').textContent=fmtT(R.final);
+  $('resTime').textContent=R.timeup?'タイムアップ':fmtT(R.final);
   $('resBonus').textContent= R.bonus>0 ? `はしった タイム ${fmtT(R.t)}　ボーナス -${R.bonus.toFixed(1)}びょう` : `はしった タイム ${fmtT(R.t)}`;
-  $('resBest').textContent= R.newBest ? (R.prevBest?`ベスト こうしん！（まえは ${fmtT(R.prevBest)}）`:'はじめての きろく！') : `ベスト ${fmtT(BEST[R.key])}`;
-  $('resBest').classList.toggle('nb',R.newBest);
+  $('resBest').textContent= R.timeup ? `${Math.min(R.lap-1,R.laps)} / ${R.laps} しゅう　つぎは ゴールを めざそう！` : R.newBest ? (R.prevBest?`ベスト こうしん！（まえは ${fmtT(R.prevBest)}）`:'はじめての きろく！') : `ベスト ${fmtT(BEST[R.key])}`;
+  $('resBest').classList.toggle('nb',!R.timeup&&R.newBest);
   $('resLaps').innerHTML=R.laps_t.map((t,i)=>`<span>${i+1}しゅうめ <b>${fmtT(t)}</b></span>`).join('');
   const cards=[['🚀','さいこう そくど',`${Math.round(R.maxSpd*3.6)}<small>km/h</small>`],['🦘','いちばん ながい ジャンプ',`${R.maxAir.toFixed(1)}<small>びょう</small>`],
     ['💍','くうちゅう リング',`${R.rings}<small>/${RINGS.length*R.laps}</small>`],['🌀','トリック',`${R.tricks}<small>かい</small>`],
