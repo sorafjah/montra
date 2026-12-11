@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-i</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-j</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -288,6 +288,8 @@ const facadeMats = FACADE_COLORS.map((c,i)=>new THREE.MeshStandardMaterial({map:
 const roofMat = new THREE.MeshStandardMaterial({color:0xb5562e, roughness:.85});
 const cobbleMat = new THREE.MeshStandardMaterial({map:cobbleTex, roughness:.95});
 const stoneMat = new THREE.MeshStandardMaterial({map:stoneTex, roughness:.9});
+const stoneDarkMat = new THREE.MeshStandardMaterial({map:stoneTex, color:0xb3a690, roughness:.9});
+const noseMat = new THREE.MeshStandardMaterial({color:0x5a4a3a, roughness:.8});
 const grassTex = canvasTex(256,256,(g,w,h)=>{ g.fillStyle='#5fb84a'; g.fillRect(0,0,w,h);
   for(let i=0;i<1600;i++){ const x=Math.random()*w, y=Math.random()*h, l=40+Math.random()*25; g.strokeStyle=`hsl(${95+Math.random()*25},55%,${l}%)`; g.lineWidth=1.5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.random()*3-1.5,y-4-Math.random()*5); g.stroke(); }
   for(let i=0;i<18;i++){ const x=Math.random()*w, y=Math.random()*h; g.fillStyle=['#fff6a0','#ffffff','#ff9ec4'][i%3]; g.beginPath(); g.arc(x,y,2.5,0,7); g.fill(); } });
@@ -441,7 +443,8 @@ function addStairs(o){
   const s=addSurf(Object.assign({type:'stairs'},o));
   const grp=new THREE.Group(); grp.position.set(o.cx,0,o.cz); grp.rotation.y=o.rot||0; scene.add(grp);
   const r=(o.h1-o.h0)/o.n, run=o.d/o.n;
-  for(let i=0;i<o.n;i++){ const top=o.h0+r*(i+1); const m=new THREE.Mesh(boxGeo(o.w,top,run,[2,1]), stoneMat);
+  for(let i=0;i<o.n;i++){ const top=o.h0+r*(i+1); const m=new THREE.Mesh(boxGeo(o.w,top,run,[2,1]), i%2?stoneMat:stoneDarkMat);
+    const nose=new THREE.Mesh(new THREE.BoxGeometry(o.w,0.06,0.18),noseMat); nose.position.set(0,top+0.03,-o.d/2+run*i+0.09); grp.add(nose);
     m.position.set(0,top/2,-o.d/2+run*(i+.5)); m.castShadow=true; m.receiveShadow=true; grp.add(m); }
   // balustrades (visual)
   for(const sx of [-1,1]){ const m=new THREE.Mesh(wedgeGeo(0.6,o.d,o.h0+0.9,o.h1+0.9,2), stoneMat); m.position.x=sx*(o.w/2+0.3); m.castShadow=true; grp.add(m); }
@@ -493,9 +496,9 @@ addRamp({cx:100,cz:-22,w:30,d:26,h0:0,h1:6,rot:Math.PI,kicker:true,ret:{x:100,y:
 // terrace drop kickers (launch south off the terrace)
 addRamp({cx:-50,cz:-76,w:10,d:10,h0:TOPH,h1:TOPH+2.2,rot:0,kicker:true}, woodMat);
 // big jump off the terrace (launch south)
-addRamp({cx:67,cz:-82,w:16,d:10,h0:TOPH,h1:TOPH+2,rot:0,kicker:true}, woodMat);
+addRamp({cx:35,cz:-80,w:12,d:14,h0:TOPH,h1:TOPH+2,rot:0,kicker:true}, woodMat);
 // launchers along the foot of the terrace: throw you up onto the 2nd floor
-for(const x of [-132,-49,49,135]) addRamp({cx:x,cz:-50,w:20,d:22,h0:0,h1:6,rot:Math.PI,kicker:true,ret:{x,y:TOPH,z:-106},up2:true}, woodMat);
+for(const [x,z] of [[-130,-42],[-49,-50],[56,-42],[135,-46]]) addRamp({cx:x,cz:z,w:20,d:22,h0:0,h1:6,rot:Math.PI,kicker:true,ret:{x,y:TOPH,z:-106},up2:true}, woodMat);
 // big gap jump in town (launch north)
 // big jumps: straight ahead of the start, and on the west street (boost pads lead in)
 addRamp({cx:0,cz:28,w:16,d:10,h0:0,h1:3.4,rot:Math.PI,kicker:true}, woodMat);
@@ -519,8 +522,8 @@ buildingRow(-162,-150,-150,150,false,TOPH); // west
 for(const b of []){
   const mat=facadeMats[(Math.random()*facadeMats.length)|0]; b.h=rand(11,16); addBox(b,[mat,mat,roofMat,roofMat,mat,mat]).castShadow=false; }
 for(const [x,z] of [[-30,40],[30,-20],[-100,-40],[100,-40],[-125,-10],[72,100],[0,-120],[-80,-110]]) addCan(x,z);
-addPad(-21,100,new V3(1,0,0)); addPad(-60,76,new V3(0,0,-1)); addPad(-50,-97,new V3(0,0,1));
-placeFreeSmash(); buildStars([[100,TOPH+4.7,-118],[-60,6.5,13],[52,6.5,22]]);
+addPad(-21,100,new V3(1,0,0)); addPad(-60,76,new V3(0,0,-1)); addPad(-26,-84,new V3(0,0,1)); addPad(65,-90,new V3(0,0,1));
+placeFreeSmash(); buildStars([[100,TOPH+4.7,-118],[-60,6.5,13],[57,4+4.7,91]]);
 START.p.set(5,0,110); START.yaw=0;
 }
 
@@ -853,7 +856,7 @@ function freeGuard(dt){ if(MODE!=="free"||freeCel>0||missionIdx>=MISSIONS.length
   const need=FG.outT>0.6||FG.stuckT>1.5;
   if(need && !FG.shown){ FG.shown=true; $('bReturn').textContent='もどる ↩'; $('bReturn').style.display='block'; }
   if(!need && FG.shown){ FG.shown=false; $('bReturn').style.display='none'; }
-  if(FG.outT>3.5||FG.stuckT>5){ popup('もどるよ！'); freeReturn(); } }
+  if(FG.outT>6||FG.stuckT>6){ popup('もどるよ！'); freeReturn(); } }
 function freeReturn(){ const x=clamp(TR.p.x,-130,130), z=clamp(TR.p.z,-130,130); let p={x,z};
   if(occAt(x,z,heightAt(x,z,99)+1.5)) p={x:START.p.x,z:START.p.z};
   resetTruck(p,Math.atan2(p.x,p.z)); FG.outT=0; FG.stuckT=0; FG.shown=false; $('bReturn').style.display='none'; snapCam(); }
@@ -1348,7 +1351,7 @@ function truckStep(h){
   const maxSteer = lerp(0.42,0.17,clamp(Math.abs(fwdSpeed)/26,0,1));
   TR.steer += clamp(steerIn*maxSteer - TR.steer, -3.5*h, 3.5*h);
   _F.set(0,-TR.m*GRAV*(TR.contacts===0?0.78:1),0); _T.set(0,0,0);
-  let onKicker=false, retHere=null;
+  let onKicker=false, retHere=null, onStairs=false;
   let contacts=0;
   const comps=[];
   for(const w of TR.wheels){
@@ -1357,7 +1360,7 @@ function truckStep(h){
     const dist=A.y-hG; const raw=SUSP+WR-dist;
     w.prev=w.comp;
     if(raw<=0){ w.contact=false; w.comp=0; w.len=SUSP; w.load=0; comps.push(0); continue; }
-    w.contact=true; contacts++; if(sf&&sf.kicker){ onKicker=true; if(sf.ret){ retHere=sf.ret; TR.kickUp2=!!sf.up2; } TR.kickPush=sf.push||null; }
+    w.contact=true; contacts++; if(sf&&sf.type==='stairs') onStairs=true; if(sf&&sf.kicker){ onKicker=true; if(sf.ret){ retHere=sf.ret; TR.kickUp2=!!sf.up2; } TR.kickPush=sf.push||null; }
     w.comp=raw; w.len=clamp(dist-WR,0,SUSP);
     const cv=(w.comp-w.prev)/h;
     let Fs=K_S*Math.min(raw,SUSP)+C_S*cv;
@@ -1441,6 +1444,9 @@ function truckStep(h){
     }
   }
   // air / landing bookkeeping
+  if(onStairs && contacts>0){ const sp=TR.v.length(); if(sp>2){ // stairs rattle (cheat): shake, small body jolts, clatter
+    shake=Math.max(shake,0.1+Math.min(0.14,sp*0.007)); TR.v.y+=(Math.random()-0.5)*0.9; TR.w.addScaledVector(_rt.copy(X).applyQuaternion(TR.q),(Math.random()-0.5)*0.5); TR.w.addScaledVector(_fw.set(0,0,-1).applyQuaternion(TR.q),(Math.random()-0.5)*0.35);
+    if(simTime-(TR.clackT||0)>Math.max(0.06,0.5/sp)){ TR.clackT=simTime; sfxNoise(0.05,1100,350,0.16); sfxTone(140,90,0.05,0.12,'square'); } } }
   if(contacts>0){ if(onKicker){ TR.kickT=0.18; TR.kickRet=retHere; } else { TR.kickT=Math.max(0,TR.kickT-h); if(TR.kickT<=0) TR.kickRet=null; } }
   if(contacts===0 && !TR.inAir && TR.kickT>0 && fwdSpeed>6){ // launch assist off jump ramps
     if(TR.kickRet && fwdSpeed>10) launchTo(TR.kickRet); else { TR.v.addScaledVector(fw,1.5+fwdSpeed*0.06); TR.v.y+=1.5+fwdSpeed*0.03; if(TR.kickPush){ TR.v.x+=TR.kickPush.x*(6+fwdSpeed*0.25); TR.v.z+=TR.kickPush.z*(6+fwdSpeed*0.25); } } TR.kickT=0; TR.kickRet=null; TR.kickPush=null; }
