@@ -137,11 +137,11 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
  <div class="logo"><div class="l1"><span style="--i:0">ぶ</span><span style="--i:1">っ</span><span style="--i:2">と</span><span style="--i:3">び</span><span style="--i:4">！</span></div><div class="l2">モンスタートラック</div></div>
  <p>かいだんも さかも のりこえて、まちを はしりまわろう！</p>
  <div class="row">
-  <button class="big" id="mFree" style="background:#2fae5a">じゆうに はしる<small>ミッションと スター</small></button>
+  <button class="big" id="mFree" style="background:#2fae5a">ひろばを はしる<small>ミッションと スター</small></button>
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-k</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-l</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -294,6 +294,7 @@ const grassTex = canvasTex(256,256,(g,w,h)=>{ g.fillStyle='#5fb84a'; g.fillRect(
   for(let i=0;i<1600;i++){ const x=Math.random()*w, y=Math.random()*h, l=40+Math.random()*25; g.strokeStyle=`hsl(${95+Math.random()*25},55%,${l}%)`; g.lineWidth=1.5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.random()*3-1.5,y-4-Math.random()*5); g.stroke(); }
   for(let i=0;i<18;i++){ const x=Math.random()*w, y=Math.random()*h; g.fillStyle=['#fff6a0','#ffffff','#ff9ec4'][i%3]; g.beginPath(); g.arc(x,y,2.5,0,7); g.fill(); } });
 const grassMat = new THREE.MeshStandardMaterial({map:grassTex, roughness:1});
+const grassHillMat = new THREE.MeshStandardMaterial({map:grassTex, roughness:1, vertexColors:true});
 const woodMat = new THREE.MeshStandardMaterial({map:woodTex, roughness:.85});
 const crateMat = new THREE.MeshStandardMaterial({map:crateTex, roughness:.85});
 
@@ -427,7 +428,10 @@ function rampPhysics(o){
 function addMesa(o){ const S=addSurf(Object.assign({type:'mesa'},o));
   const g=new THREE.PlaneGeometry(o.w,o.d,Math.ceil(o.w/1.5),Math.ceil(o.d/1.5)); g.rotateX(-Math.PI/2);
   const P=g.attributes.position, U=g.attributes.uv; for(let i=0;i<P.count;i++){ P.setY(i,surfHeight(S,P.getX(i),P.getZ(i))); U.setXY(i,P.getX(i)/6,P.getZ(i)/6); }
-  g.computeVertexNormals(); const m=new THREE.Mesh(g,o.mat||grassMat); m.position.set(o.cx,0,o.cz); m.rotation.y=o.rot||0; m.receiveShadow=true; scene.add(m);
+  g.computeVertexNormals(); const N=g.attributes.normal, col=new Float32Array(P.count*3);
+  for(let i=0;i<P.count;i++){ const hy=(P.getY(i)-(o.base||0))/o.h, ny=N.getY(i); const k=0.62+0.38*hy-(1-ny)*0.9; const f=Math.max(0.35,Math.min(1.12,k)); col[i*3]=f*0.95; col[i*3+1]=f; col[i*3+2]=f*0.85; }
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const m=new THREE.Mesh(g,o.mat||grassHillMat); m.castShadow=true; m.position.set(o.cx,0,o.cz); m.rotation.y=o.rot||0; m.receiveShadow=true; scene.add(m);
   staticBox(o.w/2-o.sw,o.h/2,o.d/2-o.sw,{x:o.cx,y:o.h/2,z:o.cz},new Q().setFromAxisAngle(Y,o.rot||0)); return m; }
 function addRamp(o, mat, tile=2){
   addSurf(Object.assign({type:'ramp'},o));
@@ -504,17 +508,17 @@ for(const [x,z] of [[-130,-42],[-49,-50],[56,-42],[135,-46]]) addRamp({cx:x,cz:z
 addRamp({cx:0,cz:28,w:16,d:10,h0:0,h1:3.4,rot:Math.PI,kicker:true}, woodMat);
 addRamp({cx:-60,cz:50,w:16,d:10,h0:0,h1:1.8,rot:Math.PI,kicker:true}, woodMat);
 // twin platforms: jump across to the other side (east)
-addMesa({cx:60,cz:95,w:72,d:44,h:4,sw:14});  // smooth hill, drive up from any side
+addMesa({cx:60,cz:95,w:76,d:48,h:6.5,sw:17});  // smooth hill, drive up from any side
 // small kickers
 // two-way table-top jumps on the open lanes (jump from either end, no sharp turn needed)
 addTable(-83,128,Math.PI/2);            // south-west street (east-west)
-addTable(-111,33,0); addTable(52,43,0);  // west street & east lane (north-south)
+addTable(-111,33,0); addTable(56,46,Math.PI/2);  // west street & east lane (north-south)
 addTable(35,-137,0,{base:TOPH}); // on the terrace (east-west)
 // humps
 for(let i=0;i<6;i++) addHump({cx:-125,cz:92-i*7,w:10,d:3,h:0.7});
 // geysers (blow you up into the air), big balls and cheese wheels
 for(const [x,z,b] of [[-111,-122,TOPH],[55,-163,TOPH],[-60,-10,0],[128,10,0],[-35,95,0],[120,120,0]]) addGeyser(x,z,b,true);
-addBall(-30,-25); addBall(125,55); addBall(-92,92); addBall(23,131,true); addBall(-75,-20,true);
+addBall(-13,-7); addBall(125,55); addBall(121,-100); addBall(-95,-154,true); addBall(-92,92); addBall(23,131,true); addBall(-75,-20,true);
 buildingRow(-160,160,150,162,true,0);       // south
 buildingRow(-160,160,-202,-190,true,TOPH);  // north (behind terrace)
 buildingRow(150,162,-190,150,false,TOPH);   // east
@@ -523,7 +527,7 @@ for(const b of []){
   const mat=facadeMats[(Math.random()*facadeMats.length)|0]; b.h=rand(11,16); addBox(b,[mat,mat,roofMat,roofMat,mat,mat]).castShadow=false; }
 for(const [x,z] of [[-30,40],[30,-20],[-100,-40],[100,-40],[-125,-10],[72,100],[0,-145],[-80,-130]]) addCan(x,z);
 addPad(-21,100,new V3(1,0,0)); addPad(-60,76,new V3(0,0,-1)); addPad(-50,-98,new V3(0,0,1)); addPad(35,-104,new V3(0,0,1));
-placeFreeSmash(); buildStars([[100,TOPH+4.7,-142],[-60,6.5,13],[57,4+4.7,91]]);
+placeFreeSmash(); buildStars([[100,TOPH+4.7,-142],[-60,6.5,13],[57,6.5+4.7,91]]);
 START.p.set(5,0,110); START.yaw=0;
 }
 
@@ -800,7 +804,7 @@ barrels(-40,20); barrels(80,40); barrels(-125,10);
 for(let i=0;i<5;i++){ addSmash('pot',-25,-30+i*4.5,{maxY:0.5}); addSmash('pot',25,-30+i*4.5,{maxY:0.5}); }
 // terrace
 pyramid(30,-115,TOPH+0.5); pyramid(-30,-145,TOPH+0.5); barrels(-90,-115,TOPH+0.5); fruitRow(80,-100,6,TOPH+0.5);
-cafe(60,-152,TOPH+0.5); cafe(70,-152,TOPH+0.5); cafe(-60,-160,TOPH+0.5);
+cafe(60,-152,TOPH+0.5); cafe(70,-152,TOPH+0.5); for(const [x,z] of [[-20,-113],[-8,-113],[-20,-105],[-8,-105]]) cafe(x,z,TOPH+0.5); pyramid(71,-123,TOPH+0.5); cafe(-60,-160,TOPH+0.5);
 // on the twin platforms
 pyramid(82,95,4.5); fruitRow(24,104,5,4.5);
 }
@@ -964,7 +968,7 @@ function addBall(x,z,cheese){ let mesh, body;
     body=new CANNON.Body({mass:40,collisionFilterGroup:G_DEBRIS,collisionFilterMask:G_STATIC|G_DEBRIS|G_TRUCK,angularDamping:0.05}); const cyl=new CANNON.Cylinder(3.2,3.2,1.8,14); const q=new CANNON.Quaternion(); q.setFromEuler(Math.PI/2,0,0); body.addShape(cyl,new CANNON.Vec3(),q); }
   else { mesh=new THREE.Mesh(new THREE.SphereGeometry(3,24,16),new THREE.MeshStandardMaterial({map:ballTex,roughness:.4})); body=new CANNON.Body({mass:12,collisionFilterGroup:G_DEBRIS,collisionFilterMask:G_STATIC|G_DEBRIS|G_TRUCK,linearDamping:0.05,angularDamping:0.05}); body.addShape(new CANNON.Sphere(3)); body.material=bouncyMat; }
   const by=heightAt(x,z,99); body.position.set(x,by+(cheese?3.3:3.1),z); body.allowSleep=false; world.addBody(body); mesh.castShadow=true; scene.add(mesh);
-  BALLS.push({mesh,body,home:new V3(x,3,z),cheese}); }
+  BALLS.push({mesh,body,home:new V3(x,by+3,z),cheese}); }
 const bouncyMat=new CANNON.Material('bouncy'); world.addContactMaterial(new CANNON.ContactMaterial(bouncyMat,world.defaultMaterial,{restitution:0.85,friction:0.3}));
 function addGeyser(x,z,base=0,always=false){ const g=new THREE.Group(); g.position.set(x,base,z); scene.add(g);
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.8,0.8,20),stoneMat); rim.position.y=0.4; rim.receiveShadow=true; g.add(rim);
