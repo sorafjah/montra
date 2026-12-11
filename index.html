@@ -95,7 +95,7 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
 <body>
 <canvas id="c"></canvas>
 <div id="speedlines"></div>
-<div id="hud" class="ui"><div class="pill"><span id="hStarL">★</span> <b id="hStar">0/5</b></div><div class="pill">こわした <b id="hSmash">0</b></div><div class="pill" id="pCoin" style="display:none"><i class="gc">★</i> <b id="hCoin">0</b></div></div>
+<div id="hud" class="ui"><div class="pill"><span id="hStarL">★</span> <b id="hStar">0/3</b></div><div class="pill">こわした <b id="hSmash">0</b></div><div class="pill" id="pCoin" style="display:none"><i class="gc">★</i> <b id="hCoin">0</b></div></div>
 <div id="mission" class="ui"></div>
 <button id="gear" class="ui" aria-label="せってい">⚙</button>
 <div id="popup"></div><div id="cpop"></div>
@@ -115,7 +115,7 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.11-d</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.11-e</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -468,7 +468,7 @@ for(const b of [{cx:-40,cz:-5,w:26,d:18},{cx:40,cz:-5,w:26,d:18},{cx:118,cz:62,w
 addBunting([[-148,16,118,148,16,118],[-148,17,72,148,17,72],[-148,17,22,148,17,22],[-148,24,-95,148,24,-95],[-148,24,-130,148,24,-130]]);
 for(const [x,z] of [[-30,40],[30,-20],[-100,-40],[100,-40],[-125,-10],[72,100],[0,-120],[-80,-110]]) addCan(x,z);
 addPad(0,95,new V3(0,0,-1)); addPad(-60,100,new V3(0,0,-1)); addPad(-50,-130,new V3(0,0,1));
-placeFreeSmash(); buildStars([[-60,9,47],[52,10,95],[0,14.2,-101],[100,12.5,-80],[-20,7,90]]);
+placeFreeSmash(); buildStars([[-60,9,47],[52,10,95],[0,14.2,-101]]);
 START.p.set(0,0,132); START.yaw=0;
 }
 
@@ -759,11 +759,11 @@ let starsGot=0;
 /* ================= missions ================= */
 let flipDone=false, bestAir=0, missionIdx=0, missionBase=0, missionDoneT=-1, missionT0=0; const MRES=[];
 const MISSIONS=[
-  {limit:40, text:'かいだんを のぼって うえの ひろばへ いこう', done:()=>TR.p.y>TOPH+1 && TR.p.z<-74},
-  {limit:30, text:'きばこや たるを 6こ けちらそう', goal:6, prog:()=>smashCount-missionBase},
+  {limit:30, text:'かいだんを のぼって うえの ひろばへ いこう', done:()=>TR.p.y>TOPH+1 && TR.p.z<-74},
+  {limit:40, text:'きばこや たるを 6こ けちらそう', goal:6, prog:()=>smashCount-missionBase},
   {limit:30, text:'ジャンプだいで 1.2びょう とぼう', done:()=>bestAir>=1.2},
   {limit:30, text:'くうちゅうで スティックを たおして 1かいてん', done:()=>flipDone},
-  {limit:80, text:'スターを ぜんぶ あつめよう', goal:5, prog:()=>starsGot},
+  {limit:80, text:'スターを ぜんぶ あつめよう', goal:3, prog:()=>starsGot},
 ];
 function missionText(){
   const el=$('mission');
