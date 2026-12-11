@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-l</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-m</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -822,13 +822,18 @@ let starsGot=0;
 
 /* ================= missions ================= */
 let flipDone=false, bestAir=0, missionIdx=0, missionBase=0, missionDoneT=-1, missionT0=0, missionLimit=0, missionCarry=0; const MRES=[];
-const MISSIONS=[
-  {limit:30, text:'かいだんを のぼって うえの ひろばへ いこう', done:()=>TR.p.y>TOPH+1 && TR.p.z<-74},
+let geyserHit=false, ballHit=false, wasUp=false;
+const MPOOL=[
   {limit:40, text:'きばこや たるを 6こ けちらそう', goal:6, prog:()=>smashCount-missionBase},
-  {limit:30, text:'ジャンプだいで 1.2びょう とぼう', done:()=>bestAir>=1.2, reset:()=>{bestAir=0;}},
+  {limit:30, text:'ジャンプで 1びょう とぼう', done:()=>bestAir>=1.0, reset:()=>{bestAir=0;}},
   {limit:30, text:'くうちゅうで はんかいてん しよう', done:()=>flipDone, reset:()=>{flipDone=false;}},
   {limit:80, text:'スターを ぜんぶ あつめよう', goal:3, prog:()=>starsGot},
+  {limit:30, text:'ふきあげで とびあがろう', done:()=>geyserHit, reset:()=>{geyserHit=false;}},
+  {limit:30, text:'ボールか チーズを ころがそう', done:()=>ballHit, reset:()=>{ballHit=false;}},
+  {limit:30, text:'くさの おかの てっぺんに のぼろう', done:()=>TR.contacts>0 && Math.hypot(TR.p.x-60,TR.p.z-95)<16 && TR.p.y>7},
+  {limit:40, text:'2かいから とびおりよう', done:()=>{ if(TR.contacts>0 && TR.p.y>TOPH+0.8) wasUp=true; return wasUp && TR.contacts>0 && TR.p.y<4; }, reset:()=>{wasUp=false;}},
 ];
+const MISSIONS=[];
 function missionText(){
   const el=$('mission');
   if(missionIdx>=MISSIONS.length){ const n=MRES.filter(Boolean).length; el.innerHTML=`<small>${n===MISSIONS.length?'ぜんぶ クリア！':'おしまい！'}　クリア ${n} / ${MISSIONS.length}</small>おつかれさま！`; return; }
@@ -980,13 +985,13 @@ function updateChaos(dt){
     if(COURSE.S){ const S=COURSE.S; let bd=1e9,bj=0; for(let j=0;j<COURSE.N;j+=4){ const d=Math.hypot(b.body.position.x-S[j].x,b.body.position.z-S[j].z); if(d<bd){bd=d;bj=j;} }
       if(bd<ROADW/2+9){ const nx=(b.body.position.x-S[bj].x)/bd, nz=(b.body.position.z-S[bj].z)/bd; b.body.velocity.x=nx*8; b.body.velocity.z=nz*8; } }
     if(Math.abs(b.body.position.x)>245||Math.abs(b.body.position.z)>143||b.body.position.y<-5){ b.body.position.set(b.home.x,b.home.y+3,b.home.z); b.body.velocity.set(0,0,0); }
-    const d=b.mesh.position.distanceTo(TR.p); if(d<(b.cheese?5:4.8) && TR.v.length()>4 && !b.hitT){ b.hitT=0.5; SFX.spring(); popup(b.cheese?'チーズ ころころ！':'ボヨーン！'); TR.v.y+=4;
+    const d=b.mesh.position.distanceTo(TR.p); if(d<(b.cheese?5:4.8) && TR.v.length()>4 && !b.hitT){ b.hitT=0.5; SFX.spring(); ballHit=true; popup(b.cheese?'チーズ ころころ！':'ボヨーン！'); TR.v.y+=4;
       const dv=new V3().subVectors(b.mesh.position,TR.p).setY(0).normalize(); b.body.velocity.set(dv.x*(TR.v.length()*1.2+6),10,dv.z*(TR.v.length()*1.2+6)); }
     if(b.hitT){ b.hitT-=dt; if(b.hitT<=0) b.hitT=0; } }
   for(const gz of GEYSERS){ gz.t-=dt; if(gz.t<=0 && !gz.always){ gz.on=!gz.on; gz.t=gz.on?2.2:rand(2.5,4.5); }
     if(gz.on){ for(let i=0;i<2;i++) emit(gz.p.clone().add(new V3(rand(-1.5,1.5),1,rand(-1.5,1.5))),new V3(rand(-1.5,1.5),rand(16,22),rand(-1.5,1.5)),rand(1.2,2),0xd8f2ff,1.2,1.5,10,0.3,0.8);
       if(Math.hypot(TR.p.x-gz.p.x,TR.p.z-gz.p.z)<(gz.always?4.8:3.8) && TR.p.y<gz.p.y+14){ TR.v.y=Math.max(TR.v.y,17); TR.w.addScaledVector(Y,rand(-3,3)).add(new V3(rand(-2,2),0,rand(-2,2))); TR.inAir=true;
-        if(!gz.hit){ gz.hit=true; popup('ふきあげ！'); SFX.spring(); } } else gz.hit=false; } }
+        if(!gz.hit){ gz.hit=true; geyserHit=true; popup('ふきあげ！'); SFX.spring(); } } else gz.hit=false; } }
 }
 /* air rings above the jump ramps (race bonus) */
 const RINGS=[]; const ringGeo=new THREE.TorusGeometry(3.3,0.35,10,32), ringMat=new THREE.MeshStandardMaterial({color:0xffd21f,emissive:0xffa000,emissiveIntensity:0.8,metalness:.5,roughness:.3});
@@ -1667,7 +1672,7 @@ function snapCam(){ camState.yaw=Math.atan2(-(new V3(0,0,-1).applyQuaternion(TR.
   camState.pos.set(TR.p.x+Math.sin(camState.yaw)*12, TR.p.y+5, TR.p.z+Math.cos(camState.yaw)*12); camState.look.copy(TR.p); }
 function start(mode='free'){ if(typeof mode!=='string') mode='free'; ground.visible=true; document.body.classList.remove('ontitle'); setEasy(true);
   unlockAudio(); MODE=mode; freeCel=0; [523,659,784].forEach((f,i)=>sfxTone(f,f,0.18,0.22,'triangle',0.02+i*0.09));
-  if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; for(let i=MISSIONS.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [MISSIONS[i],MISSIONS[j]]=[MISSIONS[j],MISSIONS[i]]; } startMission(0); }
+  if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; { const P=MPOOL.slice(); for(let i=P.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [P[i],P[j]]=[P[j],P[i]]; } MISSIONS.length=0; MISSIONS.push(...P.slice(0,5)); } startMission(0); }
   else { if(mode==='zig') buildZig(); else buildEight(); $('hStarL').textContent='ラップ'; raceReset(); $('tReset').textContent='コースに もどる'; }
   scene.background=skyTex; scene.fog=FOG; camera.clearViewOffset(); $('tbg').style.display='none'; resetTruck(); snapCam(); $('title').classList.add('hidden'); started=true; last=performance.now();
   if(mode!=='free'){ raceHud(); paused=true; $('howto').style.display='flex'; } }
@@ -1692,7 +1697,7 @@ if(!('ontouchstart' in window)) stickHint.innerHTML='じどうで すすむよ�
 stickRest();
 
 /* ================= test hooks ================= */
-window.__G = { TR, input, SMASH, STARS, MISSIONS, heightAt, resetTruck,
+window.__G = { TR, input, SMASH, STARS, MISSIONS, MPOOL, heightAt, resetTruck,
   get smashCount(){return smashCount;}, get starsGot(){return starsGot;}, get missionIdx(){return missionIdx;}, get bestAir(){return bestAir;}, get simTime(){return simTime;},
   start, simulate, SURF, RACE, RINGS, COINS, get deckA(){return deckA;}, FLY, showResult, COURSE, SPRINGS, FENCES, CANS, PADS, get MODE(){return MODE;}, setPaused(v){paused=v;}, freeFinish, get freeCel(){return freeCel;}, render(){renderer.render(scene,camera);}, stop(){ started=false; }, scene, camera, renderer };
 </script>
