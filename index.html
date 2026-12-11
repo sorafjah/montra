@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-d</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-e</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -798,9 +798,7 @@ function buildStars(list){ const sh=new THREE.Shape(); for(let i=0;i<10;i++){ co
   for(const [x,y,z] of list){
     const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=true; scene.add(m);
     const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffe680,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.7})); glow.scale.setScalar(3.4); m.add(glow);
-    const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,60,12,1,true),new THREE.MeshBasicMaterial({color:0xffe14d,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
-    beam.position.set(x,y+30,z); scene.add(beam);
-    STARS.push({m,beam,got:false,base:y}); } $('hStar').textContent=`0/${STARS.length}`; }
+    STARS.push({m,got:false,base:y}); } $('hStar').textContent=`0/${STARS.length}`; }
 let starsGot=0;
 
 /* ================= missions ================= */
@@ -808,13 +806,13 @@ let flipDone=false, bestAir=0, missionIdx=0, missionBase=0, missionDoneT=-1, mis
 const MISSIONS=[
   {limit:30, text:'かいだんを のぼって うえの ひろばへ いこう', done:()=>TR.p.y>TOPH+1 && TR.p.z<-74},
   {limit:40, text:'きばこや たるを 6こ けちらそう', goal:6, prog:()=>smashCount-missionBase},
-  {limit:30, text:'ジャンプだいで 1.2びょう とぼう', done:()=>bestAir>=1.2},
-  {limit:30, text:'くうちゅうで スティックを たおして 1かいてん', done:()=>flipDone},
+  {limit:30, text:'ジャンプだいで 1.2びょう とぼう', done:()=>bestAir>=1.2, reset:()=>{bestAir=0;}},
+  {limit:30, text:'くうちゅうで スティックを よこに たおして はんかいてん', done:()=>flipDone, reset:()=>{flipDone=false;}},
   {limit:80, text:'スターを ぜんぶ あつめよう', goal:3, prog:()=>starsGot},
 ];
 function missionText(){
   const el=$('mission');
-  if(missionIdx>=MISSIONS.length){ const n=MRES.filter(Boolean).length; el.innerHTML=`<small>${n===MISSIONS.length?'ぜんぶ クリア！':'おしまい！'}　クリア ${n} / ${MISSIONS.length}</small>じゆうに はしりまわろう`; return; }
+  if(missionIdx>=MISSIONS.length){ const n=MRES.filter(Boolean).length; el.innerHTML=`<small>${n===MISSIONS.length?'ぜんぶ クリア！':'おしまい！'}　クリア ${n} / ${MISSIONS.length}</small>おつかれさま！`; return; }
   const m=MISSIONS[missionIdx]; const rem=Math.max(0,Math.ceil(missionLimit-(missionDoneT>=0?missionDoneT-missionT0:simTime-missionT0)));
   el.innerHTML=`<small>ミッション ${missionIdx+1} / ${MISSIONS.length}　<span style="color:${rem<=10?'#e0301e':'#c0428a'}">のこり ${rem}びょう</span></small>${m.text}${m.goal?` （${Math.min(m.goal,m.prog())}/${m.goal}）`:''}`;
 }
@@ -834,7 +832,7 @@ function updateFreeCel(dt){ if(freeCel<=0) return; freeCel-=dt; freeFw-=dt;
   if(freeFw<=0){ freeFw=rand(0.18,0.4); firework(TR.p.clone().add(new V3(rand(-25,25),rand(14,26),rand(-25,25)))); }
   if(Math.random()<0.3) emit(TR.p.clone().add(new V3(rand(-6,6),8,rand(-6,6))),new V3(rand(-2,2),rand(0,3),rand(-2,2)),0.4,[0xff4d6d,0xffd23f,0x3bceac,0x5e8bff][(Math.random()*4)|0],2,0,3,0.4,1);
   if(freeCel<=0){ freeCel=0; showFreeEnd(); } }
-function startMission(i){ if(i===0) missionCarry=0; missionIdx=i; missionT0=simTime; missionLimit=i<MISSIONS.length?MISSIONS[i].limit+missionCarry:0; missionCarry=0; if(i>=MISSIONS.length){ missionText(); freeFinish(); return; } missionBase=smashCount; if(i===2) bestAir=0; if(i===3) flipDone=false; missionText(); }
+function startMission(i){ if(i===0) missionCarry=0; missionIdx=i; missionT0=simTime; missionLimit=i<MISSIONS.length?MISSIONS[i].limit+missionCarry:0; missionCarry=0; if(i>=MISSIONS.length){ missionText(); freeFinish(); return; } missionBase=smashCount; if(MISSIONS[i].reset) MISSIONS[i].reset(); missionText(); }
 function checkMission(){
   if(missionIdx>=MISSIONS.length||missionDoneT>=0) return;
   const m=MISSIONS[missionIdx]; const ok=m.goal? m.prog()>=m.goal : m.done();
@@ -1390,7 +1388,7 @@ function truckStep(h){
   TR.w.addScaledVector(_b,h);
   if(contacts===0){
     TR.w.addScaledVector(rt,-pitchIn*5.5*h);
-    TR.w.addScaledVector(Y,-spinIn*5.5*h);
+    TR.w.addScaledVector(Y,-spinIn*4.0*h);
     if(Math.abs(pitchIn)<0.1 && Math.abs(TR.rot.p)<1) TR.w.addScaledVector(rt,-fw.y*1.6*h);
     TR.w.addScaledVector(fw,rt.y*2.2*h);
     const wl=TR.w.length(); if(wl>4.6) TR.w.multiplyScalar(4.6/wl);
@@ -1479,7 +1477,7 @@ function onLand(up){
     const tricks=[];
     if(up.y>0.5){
       if(Math.abs(TR.rot.p)>5.0) tricks.push(TR.rot.p<0?'まえ ちゅうがえり！':'うしろ ちゅうがえり！');
-      if(Math.abs(TR.rot.y)>5.0) tricks.push('ぐるっと 1かいてん！');
+      if(Math.abs(TR.rot.y)>5.0) tricks.push('ぐるっと 1かいてん！'); else if(Math.abs(TR.rot.y)>2.8) tricks.push('はんかいてん！');
       if(Math.abs(TR.rot.r)>5.0) tricks.push('よこ まわり！');
     }
     if(RACE.on&&RACE.state==='run'){ RACE.maxAir=Math.max(RACE.maxAir,air); if(tricks.length){ RACE.tricks+=tricks.length; RACE.bonus+=1.5*tricks.length; } }
@@ -1575,7 +1573,7 @@ function simulate(dtReal){
   // stars
   for(const st of STARS){ if(st.got) continue; st.m.rotation.y+=dt*2.2; st.m.position.y=st.base+Math.sin(simTime*2+st.base)*0.25;
     if(TR.contacts===0){ const d=st.m.position.distanceTo(TR.p); if(d<13){ st.m.position.lerp(TR.p,Math.min(1,dt*6)); st.base=st.m.position.y; } }
-    if(st.m.position.distanceTo(TR.p)<(TR.contacts===0?6.5:4.2)){ st.got=true; st.m.visible=false; st.beam.visible=false; starsGot++; SFX.star(); popup('スター ゲット！',`${starsGot} / ${STARS.length}`);
+    if(st.m.position.distanceTo(TR.p)<(TR.contacts===0?6.5:4.2)){ st.got=true; st.m.visible=false; starsGot++; SFX.star(); popup('スター ゲット！',`${starsGot} / ${STARS.length}`);
       for(let i=0;i<24;i++) emit(st.m.position,new V3(rand(-6,6),rand(-2,8),rand(-6,6)),0.5,0xffe14d,0.9,0,6,1,1); $('hStar').textContent=`${starsGot}/${STARS.length}`; } }
   // dust / smoke emission
   frameEmit+=dt;
@@ -1634,7 +1632,7 @@ function snapCam(){ camState.yaw=Math.atan2(-(new V3(0,0,-1).applyQuaternion(TR.
   camState.pos.set(TR.p.x+Math.sin(camState.yaw)*12, TR.p.y+5, TR.p.z+Math.cos(camState.yaw)*12); camState.look.copy(TR.p); }
 function start(mode='free'){ if(typeof mode!=='string') mode='free'; ground.visible=true; document.body.classList.remove('ontitle'); setEasy(true);
   unlockAudio(); MODE=mode; freeCel=0; [523,659,784].forEach((f,i)=>sfxTone(f,f,0.18,0.22,'triangle',0.02+i*0.09));
-  if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; startMission(0); }
+  if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; for(let i=MISSIONS.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [MISSIONS[i],MISSIONS[j]]=[MISSIONS[j],MISSIONS[i]]; } startMission(0); }
   else { if(mode==='zig') buildZig(); else buildEight(); $('hStarL').textContent='ラップ'; raceReset(); $('tReset').textContent='コースに もどる'; }
   scene.background=skyTex; scene.fog=FOG; camera.clearViewOffset(); $('tbg').style.display='none'; resetTruck(); snapCam(); $('title').classList.add('hidden'); started=true; last=performance.now();
   if(mode!=='free'){ raceHud(); paused=true; $('howto').style.display='flex'; } }
