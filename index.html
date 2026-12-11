@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-j</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-k</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -482,7 +482,7 @@ function addBunting(strands){ const flagGeo=new THREE.BufferGeometry(); flagGeo.
 /* ===== map 1: free roam ===== */
 function buildFree(){
 // upper terrace (north)
-addBox({cx:0,cz:-110,w:304,d:80,h:TOPH}, terraceMats,[4,2]);
+addBox({cx:0,cz:-130,w:304,d:120,h:TOPH}, terraceMats,[4,2]);
 // grand stairs (rises toward -z) + lip at the top
 addStairs({cx:0,cz:-50,w:44,d:40,h0:0,h1:TOPH,n:32,rot:Math.PI});
 addHump({cx:0,cz:-72.6,w:44,d:4.2,h:0.7,base:TOPH});
@@ -490,7 +490,7 @@ addHump({cx:0,cz:-72.6,w:44,d:4.2,h:0.7,base:TOPH});
 // west slope road (wide)
 addRamp({cx:-100,cz:-40,w:32,d:60,h0:0,h1:TOPH,rot:Math.PI}, cobbleMat, 6); addHump({cx:-100,cz:-72.6,w:32,d:4.2,h:0.8,base:TOPH});
 // east: big wide launcher that throws you up onto the terrace ("2かいへ とばす")
-addRamp({cx:100,cz:-22,w:30,d:26,h0:0,h1:6,rot:Math.PI,kicker:true,ret:{x:100,y:TOPH,z:-108},up2:true}, woodMat);
+addRamp({cx:100,cz:-22,w:30,d:26,h0:0,h1:6,rot:Math.PI,kicker:true,ret:{x:100,y:TOPH,z:-125},up2:true}, woodMat);
 { const t=canvasTex(512,160,(g,w,h)=>{ g.fillStyle='#2f7fe0'; g.beginPath(); g.roundRect(6,6,w-12,h-12,30); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.font='bold 64px "BIZ UDPGothic",sans-serif'; g.fillText('2かいへ とばす ↑',w/2,h/2+4); });
   const sg=new THREE.Sprite(new THREE.SpriteMaterial({map:t})); sg.scale.set(12,3.75,1); sg.position.set(100,12,-6); scene.add(sg); }
 // terrace drop kickers (launch south off the terrace)
@@ -498,7 +498,7 @@ addRamp({cx:-50,cz:-76,w:10,d:10,h0:TOPH,h1:TOPH+2.2,rot:0,kicker:true}, woodMat
 // big jump off the terrace (launch south)
 addRamp({cx:35,cz:-80,w:12,d:14,h0:TOPH,h1:TOPH+2,rot:0,kicker:true}, woodMat);
 // launchers along the foot of the terrace: throw you up onto the 2nd floor
-for(const [x,z] of [[-130,-42],[-49,-50],[56,-42],[135,-46]]) addRamp({cx:x,cz:z,w:20,d:22,h0:0,h1:6,rot:Math.PI,kicker:true,ret:{x,y:TOPH,z:-106},up2:true}, woodMat);
+for(const [x,z] of [[-130,-42],[-49,-50],[56,-42],[135,-46]]) addRamp({cx:x,cz:z,w:20,d:22,h0:0,h1:6,rot:Math.PI,kicker:true,ret:{x,y:TOPH,z:-122},up2:true}, woodMat);
 // big gap jump in town (launch north)
 // big jumps: straight ahead of the start, and on the west street (boost pads lead in)
 addRamp({cx:0,cz:28,w:16,d:10,h0:0,h1:3.4,rot:Math.PI,kicker:true}, woodMat);
@@ -509,21 +509,21 @@ addMesa({cx:60,cz:95,w:72,d:44,h:4,sw:14});  // smooth hill, drive up from any s
 // two-way table-top jumps on the open lanes (jump from either end, no sharp turn needed)
 addTable(-83,128,Math.PI/2);            // south-west street (east-west)
 addTable(-111,33,0); addTable(52,43,0);  // west street & east lane (north-south)
-addTable(26,-110,Math.PI/2,{base:TOPH}); // on the terrace (east-west)
+addTable(35,-137,0,{base:TOPH}); // on the terrace (east-west)
 // humps
 for(let i=0;i<6;i++) addHump({cx:-125,cz:92-i*7,w:10,d:3,h:0.7});
 // geysers (blow you up into the air), big balls and cheese wheels
-for(const [x,z,b] of [[-111,-105,TOPH],[55,-132,TOPH],[-60,-10,0],[128,10,0],[-35,95,0],[120,120,0]]) addGeyser(x,z,b,true);
+for(const [x,z,b] of [[-111,-122,TOPH],[55,-163,TOPH],[-60,-10,0],[128,10,0],[-35,95,0],[120,120,0]]) addGeyser(x,z,b,true);
 addBall(-30,-25); addBall(125,55); addBall(-92,92); addBall(23,131,true); addBall(-75,-20,true);
 buildingRow(-160,160,150,162,true,0);       // south
-buildingRow(-160,160,-162,-150,true,TOPH);  // north (behind terrace)
-buildingRow(150,162,-150,150,false,TOPH);   // east
-buildingRow(-162,-150,-150,150,false,TOPH); // west
+buildingRow(-160,160,-202,-190,true,TOPH);  // north (behind terrace)
+buildingRow(150,162,-190,150,false,TOPH);   // east
+buildingRow(-162,-150,-190,150,false,TOPH); // west
 for(const b of []){
   const mat=facadeMats[(Math.random()*facadeMats.length)|0]; b.h=rand(11,16); addBox(b,[mat,mat,roofMat,roofMat,mat,mat]).castShadow=false; }
-for(const [x,z] of [[-30,40],[30,-20],[-100,-40],[100,-40],[-125,-10],[72,100],[0,-120],[-80,-110]]) addCan(x,z);
-addPad(-21,100,new V3(1,0,0)); addPad(-60,76,new V3(0,0,-1)); addPad(-26,-84,new V3(0,0,1)); addPad(65,-90,new V3(0,0,1));
-placeFreeSmash(); buildStars([[100,TOPH+4.7,-118],[-60,6.5,13],[57,4+4.7,91]]);
+for(const [x,z] of [[-30,40],[30,-20],[-100,-40],[100,-40],[-125,-10],[72,100],[0,-145],[-80,-130]]) addCan(x,z);
+addPad(-21,100,new V3(1,0,0)); addPad(-60,76,new V3(0,0,-1)); addPad(-50,-98,new V3(0,0,1)); addPad(35,-104,new V3(0,0,1));
+placeFreeSmash(); buildStars([[100,TOPH+4.7,-142],[-60,6.5,13],[57,4+4.7,91]]);
 START.p.set(5,0,110); START.yaw=0;
 }
 
@@ -799,8 +799,8 @@ pyramid(-14,28,0.5); pyramid(14,28,0.5); pyramid(-60,2,0.5);
 barrels(-40,20); barrels(80,40); barrels(-125,10);
 for(let i=0;i<5;i++){ addSmash('pot',-25,-30+i*4.5,{maxY:0.5}); addSmash('pot',25,-30+i*4.5,{maxY:0.5}); }
 // terrace
-pyramid(30,-100,TOPH+0.5); pyramid(-30,-120,TOPH+0.5); barrels(-90,-100,TOPH+0.5); fruitRow(80,-90,6,TOPH+0.5);
-cafe(60,-125,TOPH+0.5); cafe(70,-125,TOPH+0.5); cafe(-60,-130,TOPH+0.5);
+pyramid(30,-115,TOPH+0.5); pyramid(-30,-145,TOPH+0.5); barrels(-90,-115,TOPH+0.5); fruitRow(80,-100,6,TOPH+0.5);
+cafe(60,-152,TOPH+0.5); cafe(70,-152,TOPH+0.5); cafe(-60,-160,TOPH+0.5);
 // on the twin platforms
 pyramid(82,95,4.5); fruitRow(24,104,5,4.5);
 }
@@ -850,14 +850,14 @@ function updateFreeCel(dt){ if(freeCel<=0) return; freeCel-=dt; freeFw-=dt;
 function startMission(i){ if(i===0) missionCarry=0; missionIdx=i; missionT0=simTime; missionLimit=i<MISSIONS.length?MISSIONS[i].limit+missionCarry:0; missionCarry=0; if(i>=MISSIONS.length){ missionText(); freeFinish(); return; } missionBase=smashCount; if(MISSIONS[i].reset) MISSIONS[i].reset(); missionText(); }
 const FG={outT:0,stuckT:0,shown:false};
 function freeGuard(dt){ if(MODE!=="free"||freeCel>0||missionIdx>=MISSIONS.length) return;
-  const out=Math.abs(TR.p.x)>147||Math.abs(TR.p.z)>147||TR.p.y<-3;
+  const out=Math.abs(TR.p.x)>147||TR.p.z>147||TR.p.z<-187||TR.p.y<-3;
   const stuck=TR.v.length()<1.2 && TR.throttle>0;
   FG.outT=out?FG.outT+dt:0; FG.stuckT=stuck?FG.stuckT+dt:Math.max(0,FG.stuckT-dt*2);
   const need=FG.outT>0.6||FG.stuckT>1.5;
   if(need && !FG.shown){ FG.shown=true; $('bReturn').textContent='もどる ↩'; $('bReturn').style.display='block'; }
   if(!need && FG.shown){ FG.shown=false; $('bReturn').style.display='none'; }
   if(FG.outT>6||FG.stuckT>6){ popup('もどるよ！'); freeReturn(); } }
-function freeReturn(){ const x=clamp(TR.p.x,-130,130), z=clamp(TR.p.z,-130,130); let p={x,z};
+function freeReturn(){ const x=clamp(TR.p.x,-130,130), z=clamp(TR.p.z,-170,130); let p={x,z};
   if(occAt(x,z,heightAt(x,z,99)+1.5)) p={x:START.p.x,z:START.p.z};
   resetTruck(p,Math.atan2(p.x,p.z)); FG.outT=0; FG.stuckT=0; FG.shown=false; $('bReturn').style.display='none'; snapCam(); }
 function checkMission(){
