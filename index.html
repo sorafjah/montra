@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-m</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-n</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -806,7 +806,7 @@ for(let i=0;i<5;i++){ addSmash('pot',-25,-30+i*4.5,{maxY:0.5}); addSmash('pot',2
 pyramid(30,-115,TOPH+0.5); pyramid(-30,-145,TOPH+0.5); barrels(-90,-115,TOPH+0.5); fruitRow(80,-100,6,TOPH+0.5);
 cafe(60,-152,TOPH+0.5); cafe(70,-152,TOPH+0.5); for(const [x,z] of [[-20,-113],[-8,-113],[-20,-105],[-8,-105]]) cafe(x,z,TOPH+0.5); pyramid(71,-123,TOPH+0.5); cafe(-60,-160,TOPH+0.5);
 // on the twin platforms
-pyramid(82,95,4.5); fruitRow(24,104,5,4.5);
+
 }
 
 /* ================= stars ================= */
@@ -822,15 +822,16 @@ let starsGot=0;
 
 /* ================= missions ================= */
 let flipDone=false, bestAir=0, missionIdx=0, missionBase=0, missionDoneT=-1, missionT0=0, missionLimit=0, missionCarry=0; const MRES=[];
-let geyserHit=false, ballHit=false, wasUp=false;
+let geyserHit=false, ballHit=false, wasUp=false, lastStairs=-9;
 const MPOOL=[
+  {limit:30, text:'かいだんを のぼろう', done:()=>TR.p.y>TOPH+0.8 && simTime-lastStairs<3},
   {limit:40, text:'きばこや たるを 6こ けちらそう', goal:6, prog:()=>smashCount-missionBase},
-  {limit:30, text:'ジャンプで 1びょう とぼう', done:()=>bestAir>=1.0, reset:()=>{bestAir=0;}},
+  {limit:30, text:'ジャンプで 1.5びょう とぼう', done:()=>bestAir>=1.5, reset:()=>{bestAir=0;}},
   {limit:30, text:'くうちゅうで はんかいてん しよう', done:()=>flipDone, reset:()=>{flipDone=false;}},
-  {limit:80, text:'スターを ぜんぶ あつめよう', goal:3, prog:()=>starsGot},
+  {limit:80, text:'スターを 3こ あつめよう', goal:3, prog:()=>starsGot},
   {limit:30, text:'ふきあげで とびあがろう', done:()=>geyserHit, reset:()=>{geyserHit=false;}},
   {limit:30, text:'ボールか チーズを ころがそう', done:()=>ballHit, reset:()=>{ballHit=false;}},
-  {limit:30, text:'くさの おかの てっぺんに のぼろう', done:()=>TR.contacts>0 && Math.hypot(TR.p.x-60,TR.p.z-95)<16 && TR.p.y>7},
+  {limit:30, text:'くさの おかの てっぺんに のぼろう', done:()=>Math.hypot(TR.p.x-60,TR.p.z-95)<16 && TR.p.y>7},
   {limit:40, text:'2かいから とびおりよう', done:()=>{ if(TR.contacts>0 && TR.p.y>TOPH+0.8) wasUp=true; return wasUp && TR.contacts>0 && TR.p.y<4; }, reset:()=>{wasUp=false;}},
 ];
 const MISSIONS=[];
@@ -1453,6 +1454,7 @@ function truckStep(h){
     }
   }
   // air / landing bookkeeping
+  if(onStairs && contacts>0) lastStairs=simTime;
   if(onStairs && contacts>0){ const sp=TR.v.length(); if(sp>2){ // stairs rattle (cheat): shake, small body jolts, clatter
     shake=Math.max(shake,0.1+Math.min(0.14,sp*0.007)); TR.v.y+=(Math.random()-0.5)*0.9; TR.w.addScaledVector(_rt.copy(X).applyQuaternion(TR.q),(Math.random()-0.5)*0.5); TR.w.addScaledVector(_fw.set(0,0,-1).applyQuaternion(TR.q),(Math.random()-0.5)*0.35);
     if(simTime-(TR.clackT||0)>Math.max(0.06,0.5/sp)){ TR.clackT=simTime; sfxNoise(0.05,1100,350,0.16); sfxTone(140,90,0.05,0.12,'square'); } } }
