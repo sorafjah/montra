@@ -141,7 +141,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-g</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-h</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -477,10 +477,15 @@ function buildFree(){
 // upper terrace (north)
 addBox({cx:0,cz:-110,w:296,d:80,h:TOPH}, terraceMats,[4,2]);
 // grand stairs (rises toward -z) + lip at the top
-addStairs({cx:0,cz:-50,w:22,d:40,h0:0,h1:TOPH,n:32,rot:Math.PI});
-addHump({cx:0,cz:-72.6,w:22,d:4.2,h:0.7,base:TOPH});
+addStairs({cx:0,cz:-50,w:44,d:40,h0:0,h1:TOPH,n:32,rot:Math.PI});
+addHump({cx:0,cz:-72.6,w:44,d:4.2,h:0.7,base:TOPH});
 // slope roads east & west + lips
-for(const x of [-100,100]){ addRamp({cx:x,cz:-40,w:16,d:60,h0:0,h1:TOPH,rot:Math.PI}, cobbleMat, 6); addHump({cx:x,cz:-72.6,w:16,d:4.2,h:0.8,base:TOPH}); }
+// west slope road (wide)
+addRamp({cx:-100,cz:-40,w:32,d:60,h0:0,h1:TOPH,rot:Math.PI}, cobbleMat, 6); addHump({cx:-100,cz:-72.6,w:32,d:4.2,h:0.8,base:TOPH});
+// east: big wide launcher that throws you up onto the terrace ("2かいへ とばす")
+addRamp({cx:100,cz:-22,w:30,d:26,h0:0,h1:6,rot:Math.PI,kicker:true,ret:{x:100,y:TOPH,z:-108}}, woodMat);
+{ const t=canvasTex(512,160,(g,w,h)=>{ g.fillStyle='#2f7fe0'; g.beginPath(); g.roundRect(6,6,w-12,h-12,30); g.fill(); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.font='bold 64px "BIZ UDPGothic",sans-serif'; g.fillText('2かいへ とばす ↑',w/2,h/2+4); });
+  const sg=new THREE.Sprite(new THREE.SpriteMaterial({map:t})); sg.scale.set(12,3.75,1); sg.position.set(100,12,-6); scene.add(sg); }
 // terrace drop kickers (launch south off the terrace)
 addRamp({cx:-50,cz:-76,w:10,d:10,h0:TOPH,h1:TOPH+2.2,rot:0,kicker:true}, woodMat);
 addRamp({cx:66,cz:-77,w:10,d:10,h0:TOPH,h1:TOPH+2.2,rot:0,kicker:true}, woodMat);
@@ -500,8 +505,8 @@ addTable(26,-110,Math.PI/2,{base:TOPH}); // on the terrace (east-west)
 // humps
 for(let i=0;i<6;i++) addHump({cx:-125,cz:92-i*7,w:10,d:3,h:0.7});
 // geysers (blow you up into the air), big balls and cheese wheels
-addGeyser(0,-110,TOPH); addGeyser(95,-120,TOPH); addGeyser(-90,-5); addGeyser(95,15); addGeyser(-35,95); addGeyser(120,120);
-addBall(-30,-25); addBall(105,-10); addBall(-130,120); addBall(30,140,true); addBall(-75,-20,true);
+for(const [x,z,b] of [[0,-110,TOPH],[55,-132,TOPH],[-60,-10,0],[128,10,0],[-35,95,0],[120,120,0]]) addGeyser(x,z,b,true);
+addBall(-30,-25); addBall(125,55); addBall(-130,120); addBall(30,140,true); addBall(-75,-20,true);
 buildingRow(-160,160,150,162,true,0);       // south
 buildingRow(-160,160,-162,-150,true,TOPH);  // north (behind terrace)
 buildingRow(150,162,-150,150,false,TOPH);   // east
@@ -784,7 +789,7 @@ for(const [x,z] of [[-20,72],[-12,72],[-20,80],[-12,80],[12,72],[20,72],[12,80],
 fruitRow(-36,108,6); fruitRow(26,48,6); fruitRow(94,-4,5);
 pyramid(-14,28,0.5); pyramid(14,28,0.5); pyramid(-60,2,0.5);
 barrels(-40,20); barrels(80,40); barrels(-125,10);
-for(let i=0;i<5;i++){ addSmash('pot',-13.5,-30+i*4.5,{maxY:0.5}); addSmash('pot',13.5,-30+i*4.5,{maxY:0.5}); }
+for(let i=0;i<5;i++){ addSmash('pot',-25,-30+i*4.5,{maxY:0.5}); addSmash('pot',25,-30+i*4.5,{maxY:0.5}); }
 // terrace
 pyramid(30,-100,TOPH+0.5); pyramid(-30,-120,TOPH+0.5); barrels(-90,-100,TOPH+0.5); fruitRow(80,-90,6,TOPH+0.5);
 cafe(60,-125,TOPH+0.5); cafe(70,-125,TOPH+0.5); cafe(-60,-130,TOPH+0.5);
@@ -809,7 +814,7 @@ const MISSIONS=[
   {limit:30, text:'かいだんを のぼって うえの ひろばへ いこう', done:()=>TR.p.y>TOPH+1 && TR.p.z<-74},
   {limit:40, text:'きばこや たるを 6こ けちらそう', goal:6, prog:()=>smashCount-missionBase},
   {limit:30, text:'ジャンプだいで 1.2びょう とぼう', done:()=>bestAir>=1.2, reset:()=>{bestAir=0;}},
-  {limit:30, text:'くうちゅうで スティックを よこに たおして はんかいてん', done:()=>flipDone, reset:()=>{flipDone=false;}},
+  {limit:30, text:'くうちゅうで はんかいてん しよう', done:()=>flipDone, reset:()=>{flipDone=false;}},
   {limit:80, text:'スターを ぜんぶ あつめよう', goal:3, prog:()=>starsGot},
 ];
 function missionText(){
@@ -941,10 +946,10 @@ function addBall(x,z,cheese){ let mesh, body;
   const by=heightAt(x,z,99); body.position.set(x,by+(cheese?3.3:3.1),z); body.allowSleep=false; world.addBody(body); mesh.castShadow=true; scene.add(mesh);
   BALLS.push({mesh,body,home:new V3(x,3,z),cheese}); }
 const bouncyMat=new CANNON.Material('bouncy'); world.addContactMaterial(new CANNON.ContactMaterial(bouncyMat,world.defaultMaterial,{restitution:0.85,friction:0.3}));
-function addGeyser(x,z,base=0){ const g=new THREE.Group(); g.position.set(x,base,z); scene.add(g);
+function addGeyser(x,z,base=0,always=false){ const g=new THREE.Group(); g.position.set(x,base,z); scene.add(g);
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.8,0.8,20),stoneMat); rim.position.y=0.4; rim.receiveShadow=true; g.add(rim);
   const water=new THREE.Mesh(new THREE.CylinderGeometry(3,3,0.1,20),new THREE.MeshStandardMaterial({color:0x4fb6e0,roughness:.2})); water.position.y=0.82; g.add(water);
-  GEYSERS.push({g,p:new V3(x,base,z),t:rand(0,4),on:false}); }
+  GEYSERS.push({g,p:new V3(x,base,z),t:rand(0,4),on:always,always}); }
 function updateChaos(dt){
   for(const b of BALLS){ b.mesh.position.copy(b.body.position); b.mesh.quaternion.copy(b.body.quaternion);
     // keep them off the race course and inside the town
@@ -954,9 +959,9 @@ function updateChaos(dt){
     const d=b.mesh.position.distanceTo(TR.p); if(d<(b.cheese?5:4.8) && TR.v.length()>4 && !b.hitT){ b.hitT=0.5; SFX.spring(); popup(b.cheese?'チーズ ころころ！':'ボヨーン！'); TR.v.y+=4;
       const dv=new V3().subVectors(b.mesh.position,TR.p).setY(0).normalize(); b.body.velocity.set(dv.x*(TR.v.length()*1.2+6),10,dv.z*(TR.v.length()*1.2+6)); }
     if(b.hitT){ b.hitT-=dt; if(b.hitT<=0) b.hitT=0; } }
-  for(const gz of GEYSERS){ gz.t-=dt; if(gz.t<=0){ gz.on=!gz.on; gz.t=gz.on?2.2:rand(2.5,4.5); }
+  for(const gz of GEYSERS){ gz.t-=dt; if(gz.t<=0 && !gz.always){ gz.on=!gz.on; gz.t=gz.on?2.2:rand(2.5,4.5); }
     if(gz.on){ for(let i=0;i<2;i++) emit(gz.p.clone().add(new V3(rand(-1.5,1.5),1,rand(-1.5,1.5))),new V3(rand(-1.5,1.5),rand(16,22),rand(-1.5,1.5)),rand(1.2,2),0xd8f2ff,1.2,1.5,10,0.3,0.8);
-      if(Math.hypot(TR.p.x-gz.p.x,TR.p.z-gz.p.z)<3.8 && TR.p.y<gz.p.y+14){ TR.v.y=Math.max(TR.v.y,17); TR.w.addScaledVector(Y,rand(-3,3)).add(new V3(rand(-2,2),0,rand(-2,2))); TR.inAir=true;
+      if(Math.hypot(TR.p.x-gz.p.x,TR.p.z-gz.p.z)<(gz.always?4.8:3.8) && TR.p.y<gz.p.y+14){ TR.v.y=Math.max(TR.v.y,17); TR.w.addScaledVector(Y,rand(-3,3)).add(new V3(rand(-2,2),0,rand(-2,2))); TR.inAir=true;
         if(!gz.hit){ gz.hit=true; popup('ふきあげ！'); SFX.spring(); } } else gz.hit=false; } }
 }
 /* air rings above the jump ramps (race bonus) */
@@ -1476,7 +1481,7 @@ function onLand(up){
     SFX.land(Math.min(1,impact/18));
     for(const w of TR.wheels) dustBurst(w.cp,Math.min(10,3+impact*0.4|0),3+impact*0.25,1.6);
     bestAir=Math.max(bestAir,air); TR.lastAir=air; if(air>1.3) TR.boost=Math.min(100,TR.boost+20);
-    const tricks=[];
+    const tricks=[]; const newHalf=Math.max(Math.abs(TR.rot.p),Math.abs(TR.rot.y),Math.abs(TR.rot.r))>2.8 && !flipDone && !RACE.on;
     if(up.y>0.5){
       if(Math.abs(TR.rot.p)>5.0) tricks.push(TR.rot.p<0?'まえ ちゅうがえり！':'うしろ ちゅうがえり！');
       if(Math.abs(TR.rot.y)>5.0) tricks.push('ぐるっと 1かいてん！'); else if(Math.abs(TR.rot.y)>2.8) tricks.push('はんかいてん！');
@@ -1484,6 +1489,7 @@ function onLand(up){
     }
     if(RACE.on&&RACE.state==='run'){ RACE.maxAir=Math.max(RACE.maxAir,air); if(tricks.length){ RACE.tricks+=tricks.length; RACE.bonus+=1.5*tricks.length; } }
     if(tricks.length){ flipDone=true; popup(tricks.join(' '),`ジャンプ ${air.toFixed(1)}びょう`); TR.boost=100; SFX.clear(); }
+    else if(newHalf){ flipDone=true; popup('はんかいてん！',up.y<=0.5?'ひっくりかえった けど OK！':`ジャンプ ${air.toFixed(1)}びょう`); TR.boost=100; SFX.clear(); }
     else if(air>1.0) popup(air>1.8?'だいジャンプ！':'ジャンプ！',`${air.toFixed(1)}びょう`);
     else if(impact>12) popup('ドスン！');
     if(air>2.2 || tricks.length){ slowT=0.2; }
