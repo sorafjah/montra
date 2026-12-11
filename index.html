@@ -54,6 +54,31 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
 #bJump{--s:clamp(92px,17vmin,132px);width:var(--s);height:var(--s);right:calc(env(safe-area-inset-right) + 7vmin + clamp(92px,17vmin,132px));bottom:calc(env(safe-area-inset-bottom) + 4vmin);background:#2f7fe0;font-size:clamp(16px,3vmin,23px)}
 #bBoost span{background:#e8501a;border-radius:50%;width:78%;height:78%;display:flex;align-items:center;justify-content:center}
 #stickhint{line-height:1.4;text-align:center}
+
+/* ===== title ===== */
+body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #bJump,body.ontitle #bBoost,body.ontitle #gear{display:none!important}
+#tbg{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 74% 56%,#fff6a8 0,#ffc83d 30%,#ff7a3d 62%,#d6306e 100%)}
+#tbg::before{content:"";position:absolute;left:74%;top:56%;width:300vmax;height:300vmax;margin:-150vmax 0 0 -150vmax;
+ background:repeating-conic-gradient(rgba(255,255,255,.26) 0 6deg,transparent 6deg 12deg);animation:tspin 50s linear infinite;will-change:transform}
+#tbg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3vmin;background:repeating-linear-gradient(-45deg,#1b1b1b 0 16px,#ffd21f 16px 32px);box-shadow:0 -4px 0 rgba(0,0,0,.2)}
+@keyframes tspin{to{transform:rotate(360deg)}}
+.fx{position:absolute;bottom:3vmin;animation:fxx linear infinite;will-change:transform}
+.fx>span{display:block;animation:fxy ease-in-out infinite;will-change:transform}
+.fx>span>b{display:block;font-weight:700;animation:fxr linear infinite}
+@keyframes fxx{from{transform:translateX(0)}to{transform:translateX(var(--dx))}}
+@keyframes fxy{0%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.7,.4,1)}50%{transform:translateY(var(--dy));animation-timing-function:cubic-bezier(.6,0,.8,.3)}100%{transform:translateY(0)}}
+@keyframes fxr{to{transform:rotate(var(--rot))}}
+#title{background:transparent;align-items:flex-start;text-align:left;padding-left:7vw;padding-right:3vw;justify-content:center}
+#title .row{justify-content:flex-start;max-width:64vw}
+#title p{text-shadow:0 2px 0 rgba(90,18,64,.45)}
+.logo{transform:rotate(-3deg);margin-bottom:1vmin}
+.l1{display:flex;font-size:clamp(54px,16vmin,160px);line-height:1.02}
+.l1 span{display:inline-block;color:#ffe14d;-webkit-text-stroke:.1em #5a1240;paint-order:stroke fill;
+ text-shadow:0 .05em 0 #5a1240,0 .1em 0 #5a1240,0 .15em 0 #5a1240,0 .2em 0 rgba(0,0,0,.28);animation:lbounce 1.3s ease-in-out infinite;animation-delay:calc(var(--i)*.09s)}
+.l1 span:nth-child(5){color:#ff5a5a}
+@keyframes lbounce{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-.14em) rotate(-4deg)}70%{transform:translateY(0) rotate(2deg)}}
+.l2{display:inline-block;margin:.4vmin 0 0 2vmin;padding:.04em .5em .1em;font-size:clamp(24px,7vmin,70px);line-height:1.15;color:#fff;background:#e8323a;border-radius:.18em;
+ -webkit-text-stroke:.07em #7c1020;paint-order:stroke fill;text-shadow:0 .06em 0 #7c1020;box-shadow:0 .1em 0 #7c1020,0 .16em 0 rgba(0,0,0,.25);transform:skewX(-8deg) rotate(1deg);letter-spacing:.04em}
 /* overlays */
 .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vmin;
  background:linear-gradient(180deg,rgba(255,170,90,.92),rgba(220,70,150,.92));text-align:center;padding:20px}
@@ -92,7 +117,8 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
 </head>
-<body>
+<body class="ontitle">
+<div id="tbg"></div>
 <canvas id="c"></canvas>
 <div id="speedlines"></div>
 <div id="hud" class="ui"><div class="pill"><span id="hStarL">★</span> <b id="hStar">0/3</b></div><div class="pill">こわした <b id="hSmash">0</b></div><div class="pill" id="pCoin" style="display:none"><i class="gc">★</i> <b id="hCoin">0</b></div></div>
@@ -108,14 +134,14 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
 <div id="bBoost" class="btn"><span>ブースト</span></div>
 
 <div id="title" class="overlay">
- <h1>ぶっとび！<br>モンスタートラック</h1>
+ <div class="logo"><div class="l1"><span style="--i:0">ぶ</span><span style="--i:1">っ</span><span style="--i:2">と</span><span style="--i:3">び</span><span style="--i:4">！</span></div><div class="l2">モンスタートラック</div></div>
  <p>かいだんも さかも のりこえて、まちを はしりまわろう！</p>
  <div class="row">
   <button class="big" id="mFree" style="background:#2fae5a">じゆうに はしる<small>ミッションと スター</small></button>
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.11-h</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-a</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -184,7 +210,7 @@ const SMALL = Math.min(innerWidth, innerHeight) < 500;
 
 /* ================= renderer ================= */
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1, SMALL?1.75:2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -202,8 +228,8 @@ function canvasTex(w,h,draw){
 }
 const skyTex = canvasTex(4,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3d8fe0');gr.addColorStop(.55,'#9fd3f5');gr.addColorStop(1,'#fbe7c6');g.fillStyle=gr;g.fillRect(0,0,w,h);});
 skyTex.wrapS=skyTex.wrapT=THREE.ClampToEdgeWrapping;
-scene.background = skyTex;
-scene.fog = new THREE.Fog(0xcfe6f2, 130, 420);
+const FOG=new THREE.Fog(0xcfe6f2, 130, 420);
+scene.background = null; scene.fog = null;
 
 const cobbleTex = canvasTex(512,512,(g,w,h)=>{
   g.fillStyle='#7d6b58'; g.fillRect(0,0,w,h);
@@ -355,7 +381,7 @@ function staticBox(hx,hy,hz,pos,quat){ const b=new CANNON.Body({mass:0,shape:new
 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(800,800), cobbleMat);
 ground.geometry.attributes.uv.array.forEach((v,i,a)=>a[i]=v*800/6);
-ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground); ground.visible=false;
 
 function addBox(o, mats, tile=[3,3.2]){ // platform/building
   addSurf(Object.assign({type:'box'},o));
@@ -1539,11 +1565,26 @@ function adaptQuality(dt){ if(!started||paused||dt>0.5||qLevel>=3) return;
   if(dt>1/36) slowAcc+=dt; else slowAcc=Math.max(0,slowAcc-dt*0.5);
   if(slowAcc>1.6){ slowAcc=0; qLevel++; const base=Math.min(devicePixelRatio||1, SMALL?1.75:2);
     renderer.setPixelRatio([base,Math.min(base,1.5),1.2,1][qLevel]); resize(); if(qLevel>=3){ sun.castShadow=false; } } }
+function heroTick(t){
+  const P=3.6,u=(t%P)/P; let y=0,pitch=0;
+  if(u>=0.22&&u<0.8){ const v=(u-0.22)/0.58; y=9*4*v*(1-v); pitch=-v*Math.PI*2; }
+  else if(u>=0.8&&u<0.9){ const k=(u-0.8)/0.1; y=-0.25*Math.sin(k*Math.PI); }
+  TR.p.set(0,HERO_Y+y,0); TR.q.setFromAxisAngle(Y,0.62+Math.sin(t*0.7)*0.08).multiply(_qi.setFromAxisAngle(X,pitch));
+  TR.pp.copy(TR.p); TR.qp.copy(TR.q); acc=0; TR.steer=Math.sin(t*2)*0.25; TR.wheels.forEach(w=>{ w.spin+=0.12; w.contact=true; });
+  camera.position.set(0,5.2,20); camera.lookAt(0,5.2,0);
+  const W=innerWidth,H=innerHeight; camera.setViewOffset(W,H,-W*0.27,0,W,H); updateTruckVisual(0); }
+const HERO_Y=1.9;
+(function(){ const names=['📦','🛢️','★','📦','💥','🛢️','★','📦']; const bg=$('tbg');
+  names.forEach((c,i)=>{ const f=document.createElement('div'); f.className='fx'; const dur=7+Math.random()*5;
+    f.style.cssText=`left:${(Math.random()*60-5).toFixed(0)}vw;--dx:${(30+Math.random()*50).toFixed(0)}vw;animation-duration:${dur}s;animation-delay:${(-Math.random()*dur).toFixed(1)}s`;
+    const sp=document.createElement('span'); sp.style.cssText=`--dy:-${(25+Math.random()*45).toFixed(0)}vh;animation-duration:${(dur/2).toFixed(1)}s;animation-delay:${(-Math.random()*dur).toFixed(1)}s`;
+    const b=document.createElement('b'); b.textContent=c; b.style.cssText=`font-size:${(5+Math.random()*5).toFixed(1)}vmin;--rot:${Math.random()<.5?'':'-'}${(360+Math.random()*540).toFixed(0)}deg;animation-duration:${(3+Math.random()*3).toFixed(1)}s;${c==='★'?'color:#ffe14d;-webkit-text-stroke:.06em #8a3a00;':''}`;
+    sp.appendChild(b); f.appendChild(sp); bg.appendChild(f); }); })();
 function loop(now){
   const dt=(now-last)/1000; last=now; adaptQuality(dt);
   if(started && !paused) simulate(dt);
   else if(!started){ // title: slow orbit
-    const t=now/1000*0.15; camera.position.set(Math.sin(t)*70, 26, 40+Math.cos(t)*70); camera.lookAt(0,4,0); updateTruckVisual(0); }
+    heroTick(now/1000); }
   if(!(started&&!paused) && eng) eng.g.gain.setTargetAtTime(0,AC.currentTime,0.05);
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
@@ -1556,11 +1597,11 @@ function setEasy(v){ stickHint.innerHTML='じどうで すすむよ<br>よこ：
 let MODE=null;
 function snapCam(){ camState.yaw=Math.atan2(-(new V3(0,0,-1).applyQuaternion(TR.q)).x,-(new V3(0,0,-1).applyQuaternion(TR.q)).z);
   camState.pos.set(TR.p.x+Math.sin(camState.yaw)*12, TR.p.y+5, TR.p.z+Math.cos(camState.yaw)*12); camState.look.copy(TR.p); }
-function start(mode='free'){ if(typeof mode!=='string') mode='free'; setEasy(true);
+function start(mode='free'){ if(typeof mode!=='string') mode='free'; ground.visible=true; document.body.classList.remove('ontitle'); setEasy(true);
   unlockAudio(); MODE=mode; [523,659,784].forEach((f,i)=>sfxTone(f,f,0.18,0.22,'triangle',0.02+i*0.09));
   if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; startMission(0); }
   else { if(mode==='zig') buildZig(); else buildEight(); $('hStarL').textContent='ラップ'; raceReset(); $('tReset').textContent='コースに もどる'; }
-  resetTruck(); snapCam(); $('title').classList.add('hidden'); started=true; last=performance.now();
+  scene.background=skyTex; scene.fog=FOG; camera.clearViewOffset(); $('tbg').style.display='none'; resetTruck(); snapCam(); $('title').classList.add('hidden'); started=true; last=performance.now();
   if(mode!=='free'){ raceHud(); paused=true; $('howto').style.display='flex'; } }
 $('mFree').addEventListener('click',()=>start('free'));
 $('hGo').addEventListener('click',()=>{ $('howto').style.display='none'; paused=false; last=performance.now(); });
