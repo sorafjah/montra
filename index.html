@@ -115,7 +115,7 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.11-f</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.11-g</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -156,6 +156,15 @@ body{font-family:"BIZ UDPGothic",sans-serif;font-weight:700;color:#fff}
   <button class="big" id="resFree" style="background:#2f7fe0">そのまま はしる</button>
   <button class="big" id="resMap" style="background:#e08a1f">マップを えらぶ</button>
  </div>
+</div>
+<div id="mend" class="overlay" style="display:none">
+ <div class="rbox">
+  <div class="rtop"><div class="medal"><span id="meMedal">🥇</span></div>
+   <div><div class="rlabel">ミッション しゅうりょう！</div><div id="meTitle" class="rtitle"></div><div class="rtime" id="meScore"></div></div></div>
+  <div id="meList" class="rlaps" style="flex-direction:column;align-items:flex-start;gap:.6vmin"></div>
+  <div id="meCards" class="rcards"></div>
+ </div>
+ <div class="row"><button class="big" id="meBack" style="background:#e08a1f">タイトルへ もどる</button></div>
 </div>
 <div id="portrait" class="overlay"><p style="font-size:clamp(22px,6vmin,40px)">📱 よこむきに してね</p></div>
 
@@ -771,14 +780,21 @@ function missionText(){
   const m=MISSIONS[missionIdx]; const rem=Math.max(0,Math.ceil(missionLimit-(missionDoneT>=0?missionDoneT-missionT0:simTime-missionT0)));
   el.innerHTML=`<small>ミッション ${missionIdx+1} / ${MISSIONS.length}　<span style="color:${rem<=10?'#e0301e':'#c0428a'}">のこり ${rem}びょう</span></small>${m.text}${m.goal?` （${Math.min(m.goal,m.prog())}/${m.goal}）`:''}`;
 }
-function startMission(i){ if(i===0) missionCarry=0; missionIdx=i; missionT0=simTime; missionLimit=i<MISSIONS.length?MISSIONS[i].limit+missionCarry:0; missionCarry=0; missionBase=smashCount; if(i===2) bestAir=0; if(i===3) flipDone=false; missionText(); }
+function showFreeEnd(){ const n=MRES.filter(Boolean).length, N=MISSIONS.length;
+  const [md,tt]= n===N?['🥇','ぜんぶ クリア！ すごい！']: n>=3?['🥈','よく がんばったね！']: n>=1?['🥉','ナイス チャレンジ！']:['🌱','つぎは いけるよ！'];
+  $('meMedal').textContent=md; $('meTitle').textContent=tt; $('meScore').innerHTML=`クリア ${n}<small> / ${N}</small>`;
+  $('meList').innerHTML=MISSIONS.map((m,i)=>`<span>${MRES[i]?'✅':'❌'} ${i+1}. ${m.text.replace(' いこう','').replace('ぜんぶ ','')}</span>`).join('');
+  $('meCards').innerHTML=[['📦','こわした かず',`${smashCount}<small>こ</small>`],['⭐','あつめた スター',`${starsGot}<small>/${STARS.length}</small>`]]
+    .map(c=>`<div class="card"><div class="ic">${c[0]}</div><div class="lb">${c[1]}</div><div class="vl">${c[2]}</div></div>`).join('');
+  $('mend').style.display='flex'; paused=true; sfxTone(784,784,0.3,0.25,'triangle'); }
+function startMission(i){ if(i===0) missionCarry=0; missionIdx=i; missionT0=simTime; missionLimit=i<MISSIONS.length?MISSIONS[i].limit+missionCarry:0; missionCarry=0; if(i>=MISSIONS.length){ missionText(); showFreeEnd(); return; } missionBase=smashCount; if(i===2) bestAir=0; if(i===3) flipDone=false; missionText(); }
 function checkMission(){
   if(missionIdx>=MISSIONS.length||missionDoneT>=0) return;
   const m=MISSIONS[missionIdx]; const ok=m.goal? m.prog()>=m.goal : m.done();
   missionText();
   if(!ok && simTime-missionT0>=missionLimit){ missionDoneT=simTime; missionCarry=0; MRES[missionIdx]=false; const last=missionIdx+1>=MISSIONS.length;
     setTimeout(()=>{ popup('じかんぎれ！',last?'おしまい！':'つぎの ミッションへ'); sfxTone(300,120,0.6,0.3,'sawtooth'); },200);
-    setTimeout(()=>{ missionDoneT=-1; startMission(missionIdx+1); if(last) popup('おしまい！',`クリア ${MRES.filter(Boolean).length} / ${MISSIONS.length}`); },2000); return; }
+    setTimeout(()=>{ missionDoneT=-1; startMission(missionIdx+1); },2000); return; }
   if(ok){ missionDoneT=simTime; MRES[missionIdx]=true; const left=Math.floor(Math.max(0,missionLimit-(simTime-missionT0))); const more=missionIdx+1<MISSIONS.length; missionCarry=more?left:0; setTimeout(()=>{ popup('ミッション クリア！', more?(left>0?`のこり ${left}びょうを つぎへ ＋`:'つぎの ミッションへ'):'ぜんぶ クリア！ すごい！'); SFX.clear(); confetti(); },400);
     setTimeout(()=>{ missionDoneT=-1; startMission(missionIdx+1); },2200); }
 }
@@ -1555,6 +1571,7 @@ $('bReturn').addEventListener('click',()=>respawnCP());
 $('bTurn').addEventListener('click',()=>turnAround());
 $('tMap').addEventListener('click',()=>location.reload());
 $('resMap').addEventListener('click',()=>location.reload());
+$('meBack').addEventListener('click',()=>location.reload());
 $('resAgain').addEventListener('click',()=>{ resetTruck(); snapCam(); raceReset(); paused=false; last=performance.now(); });
 $('resFree').addEventListener('click',()=>{ $('result').style.display='none'; paused=false; last=performance.now(); });
 $('gear').addEventListener('click',()=>{ paused=true; $('settings').style.display='flex'; });
