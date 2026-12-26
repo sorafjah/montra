@@ -117,6 +117,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
 @media (orientation:portrait){#portrait{display:flex}}
 .hidden{display:none!important}
 </style>
+<script src="bgm.js"></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -145,7 +146,7 @@ body.ontitle .ui,body.ontitle #stickbase,body.ontitle #stickhint,body.ontitle #b
   <button class="big" id="mEight" style="background:#2f7fe0">8の字コース<small>2しゅう レース</small></button>
   <button class="big" id="mZig" style="background:#8a4fd6">ギザギザコース<small>2しゅう レース</small></button>
  </div>
- <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.12-p</div>
+ <div style="position:absolute;right:12px;bottom:8px;font-size:13px;opacity:.6">ver 12.13</div>
 </div>
 <div id="howto" class="overlay" style="display:none;background:rgba(30,20,40,.86)">
  <p style="font-size:clamp(22px,5vmin,40px);color:#ffe14d">あそびかた</p>
@@ -644,7 +645,7 @@ let AC=null, master=null, eng=null, soundOn=true, noiseBuf=null;
 function unlockAudio(){
   if(AC){ if(AC.state==='suspended') AC.resume(); return; }
   try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
-  master=AC.createGain(); master.gain.value=soundOn?0.7:0; master.connect(AC.destination);
+  master=AC.createGain(); master.gain.value=soundOn?0.7:0; const cmp=AC.createDynamicsCompressor(); cmp.threshold.value=-10; cmp.ratio.value=6; master.connect(cmp); cmp.connect(AC.destination);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*0.6,AC.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   const o1=AC.createOscillator(); o1.type='sawtooth'; o1.frequency.value=40; const o2=AC.createOscillator(); o2.type='square'; o2.frequency.value=20;
   const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=500; lp.Q.value=4;
@@ -1677,10 +1678,17 @@ function loop(now){
   else if(!started){ // title: slow orbit
     heroTick(now/1000); }
   if(!(started&&!paused) && eng) eng.g.gain.setTargetAtTime(0,AC.currentTime,0.05);
+  if(started) bgmTick();
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
 let paused=false;
+// 走りに合わせてBGMを変える
+function bgmTick(){ if(!window.BGM) return; const run=RACE.on?RACE.state==='run':missionIdx<MISSIONS.length&&missionDoneT<0;
+  const rem=RACE.on?RLIM-RACE.t:missionLimit-(simTime-missionT0);
+  BGM.update({ quiet:paused, air:TR.contacts===0&&TR.airT>0.35, hurry:run&&rem<=(RACE.on?30:10),
+    hot:TR.boosting||freeCel>0||(RACE.on&&(RACE.state==='done'||RACE.lap>=RACE.laps)) }); }
+document.addEventListener('visibilitychange',()=>{ if(!AC) return; if(document.hidden) AC.suspend(); else AC.resume(); });
 requestAnimationFrame(loop);
 
 /* ================= UI wiring ================= */
@@ -1689,7 +1697,7 @@ let MODE=null;
 function snapCam(){ camState.yaw=Math.atan2(-(new V3(0,0,-1).applyQuaternion(TR.q)).x,-(new V3(0,0,-1).applyQuaternion(TR.q)).z);
   camState.pos.set(TR.p.x+Math.sin(camState.yaw)*12, TR.p.y+5, TR.p.z+Math.cos(camState.yaw)*12); camState.look.copy(TR.p); }
 function start(mode='free'){ if(typeof mode!=='string') mode='free'; ground.visible=true; document.body.classList.remove('ontitle'); setEasy(true);
-  unlockAudio(); MODE=mode; freeCel=0; [523,659,784].forEach((f,i)=>sfxTone(f,f,0.18,0.22,'triangle',0.02+i*0.09));
+  unlockAudio(); if(AC&&window.BGM) BGM.start(AC,master,mode==='free'?'hiroba':'race'); MODE=mode; freeCel=0; [523,659,784].forEach((f,i)=>sfxTone(f,f,0.18,0.22,'triangle',0.02+i*0.09));
   if(mode==='free'){ buildFree(); $('hStarL').textContent='★'; { const P=MPOOL.slice(); for(let i=P.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [P[i],P[j]]=[P[j],P[i]]; } MISSIONS.length=0; MISSIONS.push(...P.slice(0,5)); } startMission(0); }
   else { if(mode==='zig') buildZig(); else buildEight(); $('hStarL').textContent='ラップ'; raceReset(); $('tReset').textContent='コースに もどる'; }
   scene.background=skyTex; scene.fog=FOG; camera.clearViewOffset(); $('tbg').style.display='none'; resetTruck(); snapCam(); $('title').classList.add('hidden'); started=true; last=performance.now();
